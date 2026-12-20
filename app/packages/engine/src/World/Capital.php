@@ -38,6 +38,11 @@ final class Capital
         $this->holderId = $bandId;
     }
 
+    public function release(): void
+    {
+        $this->holderId = null;
+    }
+
     public function isFound(): bool
     {
         return null !== $this->foundBy;
