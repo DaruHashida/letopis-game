@@ -93,6 +93,40 @@ final readonly class Cell
     }
 
     /**
+     * То же, что neighbours4(), но ключами.
+     *
+     * @return list<int>
+     */
+    public static function neighbourKeys4(int $key, int $size): array
+    {
+        static $cache = [];
+
+        return $cache[$size][$key] ??= self::keysOf(self::fromKey($key)->neighbours4($size));
+    }
+
+    /**
+     * То же, что neighbours8(), но ключами.
+     *
+     * @return list<int>
+     */
+    public static function neighbourKeys8(int $key, int $size): array
+    {
+        static $cache = [];
+
+        return $cache[$size][$key] ??= self::keysOf(self::fromKey($key)->neighbours8($size));
+    }
+
+    /**
+     * @param list<self> $cells
+     *
+     * @return list<int>
+     */
+    private static function keysOf(array $cells): array
+    {
+        return array_map(static fn (self $cell): int => $cell->key(), $cells);
+    }
+
+    /**
      * @param list<array{int, int}> $steps
      *
      * @return list<self>
