@@ -786,7 +786,7 @@ class Game:
                 elif not cautious:
                     s -= 1.0 * manh(u, b.start)
                 return s
-            target = min(frontier, key=score)
+            target = min(sorted(frontier), key=score)
             path, _ = self.path_to(b, lambda u: u == target, risk_w=1.0 if cautious else 0.0)
             return self.plan_move(path, 'разведывает' + (f' на {par}' if dvec and par in DIRS else ''))
 
