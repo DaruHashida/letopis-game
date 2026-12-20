@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Poka\Engine\Engine;
+
+/**
+ * Все числа правил. Размер карты — параметр: тесты собирают маленькие миры.
+ */
+final readonly class Balance
+{
+    private const MIN_BANDS = 8;
+    private const MAX_PLAYERS = 16;
+
+    public function __construct(
+        // 02. Время
+        public int $ticksPerDay = 144,
+        public int $days = 14,
+        public float $dayMultiplierStep = 0.25,
+
+        // 01. Мир. Леса, болота и горы — на каждые 324 клетки карты
+        public int $mapSize = 26,
+        public int $bandCount = 8,
+        public int $worldAttempts = 300,
+        public int $forestsPerArea = 12,
+        public int $forestGrowth = 14,
+        public int $swampsPerArea = 3,
+        public int $swampGrowth = 6,
+        public int $ridgesPerArea = 4,
+        public int $ridgeLengthMin = 3,
+        public int $ridgeLengthMax = 6,
+        public int $startAttempts = 5000,
+        public int $startMinDistance = 8,
+        public int $capitalAttempts = 5000,
+        public int $capitalMinEdge = 3,
+        public int $capitalMinStartDistance = 10,
+        public int $villageAttempts = 2000,
+        public int $villageCount = 12,
+        public int $villageMinDistance = 4,
+        public int $villageMinCapitalDistance = 3,
+        public int $marketCount = 4,
+        public int $marketMinDistance = 7,
+        public int $roadCount = 3,
+        public int $roadMinDistance = 6,
+        public float $roadGap = 0.3,
+        public float $dangerShare = 0.10,
+        public int $dangerMinStartDistance = 2,
+        public float $forestStock = 30.0,
+    ) {
+    }
+
+    /**
+     * Дружин не меньше восьми: пустые места занимают боты. Когда людей больше, карта растёт вместе с ними,
+     * чтобы на дружину приходилось столько же земли, деревень и торгов.
+     */
+    public static function forPlayers(int $players): self
+    {
+        if ($players < 1 || $players > self::MAX_PLAYERS) {
+            throw new \InvalidArgumentException(\sprintf('В сезон берут от 1 до %d человек, а не %d.', self::MAX_PLAYERS, $players));
+        }
+        $base = new self();
+        $bands = max(self::MIN_BANDS, $players);
+        $scale = $bands / self::MIN_BANDS;
+
+        return $base->with([
+            'bandCount' => $bands,
+            'mapSize' => (int) round($base->mapSize * sqrt($scale)),
+            'villageCount' => (int) ($base->villageCount * $scale),
+            'marketCount' => (int) ($base->marketCount * $scale),
+        ]);
+    }
+
+    /** @param array<string, int|float> $overrides имя числа → новое значение */
+    public function with(array $overrides): self
+    {
+        return new self(...array_merge(get_object_vars($this), $overrides));
+    }
+
+    public function seasonTicks(): int
+    {
+        return $this->days * $this->ticksPerDay;
+    }
+}

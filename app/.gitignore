@@ -1,0 +1,6 @@
+/vendor/
+/var/*
+!/var/.gitkeep
+/config/reference.php
+/.env.local
+/.env.*.local

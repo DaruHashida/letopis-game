@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         cacheDirectory="var/cache/phpunit"
+         executionOrder="depends,defects"
+         failOnDeprecation="true"
+         failOnNotice="true"
+         failOnWarning="true"
+         colors="true">
+    <php>
+        <server name="APP_ENV" value="test" force="true"/>
+        <server name="KERNEL_CLASS" value="App\Kernel"/>
+    </php>
+    <testsuites>
+        <testsuite name="engine">
+            <directory>packages/engine/tests</directory>
+        </testsuite>
+        <testsuite name="app">
+            <directory>tests</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>src</directory>
+            <directory>packages/engine/src</directory>
+        </include>
+    </source>
+</phpunit>

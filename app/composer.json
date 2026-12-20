@@ -1,0 +1,45 @@
+{
+    "name": "poka/poka-ty-spal",
+    "description": "«Пока ты спал» — асинхронная стратегия-летопись в Telegram",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.3",
+        "poka/engine": "^0.1",
+        "symfony/console": "7.4.*",
+        "symfony/dotenv": "7.4.*",
+        "symfony/framework-bundle": "7.4.*",
+        "symfony/http-client": "7.4.*",
+        "symfony/monolog-bundle": "^4.0",
+        "symfony/runtime": "7.4.*",
+        "symfony/yaml": "7.4.*"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.64",
+        "infection/infection": "^0.32",
+        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan-phpunit": "^2.0",
+        "phpunit/phpunit": "^12.0",
+        "symfony/browser-kit": "7.4.*"
+    },
+    "repositories": [
+        { "type": "path", "url": "packages/engine", "options": { "symlink": true } }
+    ],
+    "autoload": {
+        "psr-4": { "App\\": "src/" }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "App\\Tests\\": "tests/",
+            "Poka\\Engine\\Tests\\": "packages/engine/tests/"
+        }
+    },
+    "config": {
+        "platform": { "php": "8.3.0" },
+        "allow-plugins": {
+            "symfony/runtime": true,
+            "infection/extension-installer": true
+        },
+        "sort-packages": true
+    }
+}

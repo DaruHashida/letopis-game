@@ -1,0 +1,24 @@
+# Канал http_client выключен намеренно: он пишет адреса запросов, а в адресе Bot API — токен бота.
+monolog:
+    handlers:
+        stderr:
+            type: stream
+            path: php://stderr
+            level: debug
+            channels: ['!event', '!http_client']
+
+when@prod:
+    monolog:
+        handlers:
+            stderr:
+                type: stream
+                path: php://stderr
+                level: info
+                formatter: monolog.formatter.json
+                channels: ['!event', '!http_client', '!deprecation']
+
+when@test:
+    monolog:
+        handlers:
+            stderr:
+                type: 'null'

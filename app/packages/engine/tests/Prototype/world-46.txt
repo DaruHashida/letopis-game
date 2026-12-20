@@ -1,0 +1,181 @@
+FMFFWWWWFFWWFFSFFFFFFFFFFF
+MFFVRRRWRRRRRRRFFFFFFFFFFF
+WMFFFWWWFFWWWWSWWWFFFFFFVF
+WMWWFWWWFFFFWFFFRRRRFFFFFF
+WWWWFWFFFFFFWVWFWWFFRCFFFF
+WMMMMFVFFFFFFWWFFFRRRFFFFS
+FFFWWFFFFFFFFWFFFRRWWFFFFS
+FFFFFFFFFFFFFRRFFRFWVFFFFS
+FFFFFFFFFFFFFFFFFFFFRFFFFF
+FFFMFWWFFWWWVFFFFFFFFFFFFF
+FWFFMWWWWWRFFFFWFFFFRFFFFF
+WWWWWMMFWRRSWFFWFFFFRFFFFF
+FWWWWFMMFSSSFFFFWWWWRVWFFF
+FFFWWWFMMFFFFFFWWWWWRWFFFF
+FFFFWFRFMMFFFFFFWWFFRFFFFF
+VRRFSRSFFFFFFFFFFWFFRFFFFF
+FWFFFMSFFMFFFFFFFFRMMFFFFF
+FWWWMFSFFFMFFFFFFFRFMMMMMF
+FWWMWFSSSFFMFFFFFVRFMFFFFF
+FFMWWFFSFFFFMFFFFFFMWFWFFF
+FFFWFFFSSWFFFFFFFFFWMWWFFW
+FFFFFFFSWWFFFFFFFFFFWWWWWW
+FFWWFFFSSSWFFFFFFFFFWWWWWW
+FWWVWFFWSWWFFFFFFFFWWWWWWW
+FFWFFFFFWWFFFFFFFFWWWFWWWW
+FFFFFFFFWVFFFVFFFFFFFWWFFF
+starts 4,22 9,15 20,15 15,12 0,9 8,5 15,22 10,25
+capital 21,4
+village 12,9 market северо-восток; два дня и больше
+village 3,23 plain северо-восток; два дня и больше
+village 20,7 plain север; меньше дня
+village 24,2 market юго-запад; меньше дня
+village 3,1 market восток; два дня и больше
+village 6,5 plain восток; два дня и больше
+village 13,25 plain север; два дня и больше
+village 21,12 plain север; около дня
+village 9,25 market северо-восток; два дня и больше
+village 13,4 plain восток; около дня
+village 17,18 plain север; два дня и больше
+village 0,15 plain северо-восток; два дня и больше
+route 0,15: 1,15 2,15 3,15 4,15 5,15 5,14 6,14 7,14 7,13 7,12 7,11 8,11 9,11 10,11 10,10 11,10 12,10 12,9 12,8 12,7 13,7 14,7 15,7 16,7 17,7 17,6 18,6 18,5 19,5 20,5 21,5
+route 3,1: 4,1 5,1 6,1 7,1 8,1 9,1 10,1 11,1 12,1 13,1 14,1 14,2 14,3 15,3 16,3 17,3 18,3 19,3 19,4 20,4
+route 17,18: 18,18 18,17 18,16 19,16 20,16 20,15 20,14 20,13 20,12 20,11 20,10 20,9 20,8 20,7 20,6 20,5 20,4
+next 0,15 1,15
+next 1,15 2,15
+next 2,15 3,15
+next 3,1 4,1
+next 3,15 4,15
+next 4,1 5,1
+next 4,15 5,15
+next 5,1 6,1
+next 5,14 6,14
+next 5,15 5,14
+next 6,1 7,1
+next 6,14 7,14
+next 7,1 8,1
+next 7,11 8,11
+next 7,12 7,11
+next 7,13 7,12
+next 7,14 7,13
+next 8,1 9,1
+next 8,11 9,11
+next 9,1 10,1
+next 9,11 10,11
+next 10,1 11,1
+next 10,10 11,10
+next 10,11 10,10
+next 11,1 12,1
+next 11,10 12,10
+next 12,1 13,1
+next 12,7 13,7
+next 12,8 12,7
+next 12,9 12,8
+next 12,10 12,9
+next 13,1 14,1
+next 13,7 14,7
+next 14,1 14,2
+next 14,2 14,3
+next 14,3 15,3
+next 14,7 15,7
+next 15,3 16,3
+next 15,7 16,7
+next 16,3 17,3
+next 16,7 17,7
+next 17,3 18,3
+next 17,6 18,6
+next 17,7 17,6
+next 17,18 18,18
+next 18,3 19,3
+next 18,5 19,5
+next 18,6 18,5
+next 18,16 19,16
+next 18,17 18,16
+next 18,18 18,17
+next 19,3 19,4
+next 19,4 20,4
+next 19,5 20,5
+next 19,16 20,16
+next 20,4 21,4
+next 20,5 20,4
+next 20,6 20,5
+next 20,7 20,6
+next 20,8 20,7
+next 20,9 20,8
+next 20,10 20,9
+next 20,11 20,10
+next 20,12 20,11
+next 20,13 20,12
+next 20,14 20,13
+next 20,15 20,14
+next 20,16 20,15
+next 21,5 21,4
+danger 0,11 волки
+danger 0,14 овраг
+danger 0,17 овраг
+danger 1,17 медведь
+danger 2,6 волки
+danger 2,8 овраг
+danger 2,9 овраг
+danger 2,16 волки
+danger 2,20 волки
+danger 2,25 волки
+danger 3,8 овраг
+danger 3,15 волки
+danger 4,0 волки
+danger 4,25 волки
+danger 5,19 волки
+danger 6,17 полынья
+danger 7,8 овраг
+danger 7,15 овраг
+danger 7,21 полынья
+danger 9,8 волки
+danger 10,7 овраг
+danger 10,13 волки
+danger 10,19 овраг
+danger 11,7 овраг
+danger 11,11 трясина
+danger 11,12 трясина
+danger 11,22 овраг
+danger 11,23 волки
+danger 12,2 медведь
+danger 12,8 волки
+danger 12,12 волки
+danger 12,14 овраг
+danger 12,21 овраг
+danger 13,5 волки
+danger 13,10 овраг
+danger 14,10 волки
+danger 15,18 волки
+danger 15,19 овраг
+danger 16,5 волки
+danger 16,7 волки
+danger 16,16 волки
+danger 16,20 овраг
+danger 17,23 волки
+danger 18,2 овраг
+danger 18,20 овраг
+danger 19,1 овраг
+danger 19,4 овраг
+danger 19,20 засека
+danger 19,24 засека
+danger 20,23 засека
+danger 21,3 овраг
+danger 21,6 волки
+danger 21,7 овраг
+danger 21,18 овраг
+danger 21,19 волки
+danger 21,20 засека
+danger 21,21 волки
+danger 21,24 овраг
+danger 22,8 овраг
+danger 23,7 овраг
+danger 23,10 волки
+danger 23,15 овраг
+danger 23,23 волки
+danger 24,25 овраг
+danger 25,8 волки
+danger 25,18 овраг
+danger 25,25 волки
+furs 4350
+random 1291869100

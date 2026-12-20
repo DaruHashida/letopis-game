@@ -1,0 +1,9 @@
+framework:
+    secret: '%env(APP_SECRET)%'
+    http_client:
+        default_options:
+            timeout: 10
+
+when@test:
+    framework:
+        test: true

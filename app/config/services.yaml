@@ -1,0 +1,15 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    App\:
+        resource: '../src/'
+        exclude: '../src/Kernel.php'
+
+    App\Health\HealthCheck:
+        arguments:
+            $services:
+                postgres: '%env(DATABASE_URL)%'
+                redis: '%env(REDIS_URL)%'
+                rabbitmq: '%env(RABBITMQ_URL)%'

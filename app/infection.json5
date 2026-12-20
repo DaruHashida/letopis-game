@@ -1,0 +1,9 @@
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    // Мутируем движок: там живут правила игры.
+    "source": { "directories": ["packages/engine/src"] },
+    "tmpDir": "var/cache/infection",
+    "logs": { "text": "var/infection.log" },
+    "testFrameworkOptions": "--testsuite=engine",
+    "minMsi": 90
+}

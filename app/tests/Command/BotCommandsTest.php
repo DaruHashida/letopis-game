@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Command;
+
+use App\Command\BotPollCommand;
+use App\Command\BotWebhookCommand;
+use App\Telegram\BotApiException;
+use App\Telegram\StartCommandHandler;
+use App\Telegram\UpdateRouter;
+use App\Tests\Telegram\RecordingBotApi;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Tester\CommandTester;
+
+final class BotCommandsTest extends TestCase
+{
+    private const SECRET = 'test-secret-long-enough';
+
+    #[TestDox('bot:poll --once отвечает на /start и подтверждает разобранное')]
+    public function testPollOnce(): void
+    {
+        $api = new RecordingBotApi([
+            ['update_id' => 10, 'message' => ['chat' => ['id' => 42, 'type' => 'private'], 'text' => '/start']],
+            ['update_id' => 11],
+        ]);
+
+        self::assertSame(Command::SUCCESS, self::poll($api)->execute(['--once' => true]));
+
+        self::assertSame(42, $api->sent()[0][0] ?? null);
+        self::assertCount(1, $api->sent());
+        self::assertSame([0, 12], $api->offsets());
+    }
+
+    #[TestDox('bot:poll не крутится вечно с неверным токеном')]
+    public function testPollStopsOnRefusal(): void
+    {
+        $tester = self::poll(new RecordingBotApi(failure: BotApiException::refused('getUpdates', 401, 'Unauthorized')));
+
+        self::assertSame(Command::FAILURE, $tester->execute([]));
+        self::assertStringContainsString('Unauthorized', $tester->getDisplay());
+    }
+
+    public function testWebhookIsSet(): void
+    {
+        $api = new RecordingBotApi();
+        $tester = new CommandTester(new BotWebhookCommand($api, 'https://poka.test/', self::SECRET));
+
+        self::assertSame(Command::SUCCESS, $tester->execute([]));
+        self::assertSame(['https://poka.test/telegram/webhook', self::SECRET], $api->webhook());
+        self::assertStringNotContainsString(self::SECRET, $tester->getDisplay());
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function badSettings(): iterable
+    {
+        yield 'адрес без https' => ['http://poka.test', self::SECRET];
+        yield 'адрес не задан' => ['', self::SECRET];
+        yield 'секрет не задан' => ['https://poka.test', ''];
+        yield 'секрет с пробелом' => ['https://poka.test', 'test secret long enough'];
+    }
+
+    #[DataProvider('badSettings')]
+    public function testWebhookRejectsBadSettings(string $url, string $secret): void
+    {
+        $api = new RecordingBotApi();
+
+        self::assertSame(Command::FAILURE, (new CommandTester(new BotWebhookCommand($api, $url, $secret)))->execute([]));
+        self::assertNull($api->webhook());
+    }
+
+    private static function poll(RecordingBotApi $api): CommandTester
+    {
+        $router = new UpdateRouter([new StartCommandHandler($api)], new NullLogger());
+
+        return new CommandTester(new BotPollCommand($api, $router));
+    }
+}

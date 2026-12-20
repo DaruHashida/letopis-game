@@ -1,0 +1,11 @@
+*
+!.env
+!bin
+!composer.json
+!composer.lock
+!config
+!docker/php
+!packages/engine/composer.json
+!packages/engine/src
+!public
+!src
