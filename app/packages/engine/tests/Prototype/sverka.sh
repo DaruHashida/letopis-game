@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Сверяет дампы PHP-движка и Python-прототипа на сидах ОТ ДО: sverka.sh [ОТ ДО]. Запускать из app/.
+# PHP — чем запускать php, если он не на этой машине.
+set -euo pipefail
+
+from=${1:-0}
+to=${2:-1999}
+here=packages/engine/tests/Prototype
+out=var/sverka
+chunk=50
+
+# Сиды делятся на куски по числу ядер: в один поток прототип считает пути полчаса.
+run() { # что, расширение, последний сид, команда
+    seq "$from" "$chunk" "$3" | while read -r first; do
+        last=$((first + chunk - 1))
+        echo "$first $((last < $3 ? last : $3))"
+    done | xargs -P "$(nproc)" -L 1 sh -c "$4 \"\$0\" \"\$1\" > $out/$1.$2.\$(printf %07d \"\$0\")"
+    cat "$out/$1.$2."* > "$out/$1.$2"
+}
+
+for kind in world bands paths walk; do
+    last=$to
+    # Ходьба — десять суток игры на сид, прототипу это четыре секунды.
+    if [ "$kind" = walk ] && [ $((last - from)) -gt 39 ]; then
+        last=$((from + 39))
+        chunk=5
+    fi
+    rm -rf "$out/$kind".*
+    mkdir -p "$out"
+    start=$SECONDS
+    run "$kind" python "$last" "python3 -B $here/dump_$kind.py"
+    middle=$SECONDS
+    run "$kind" php "$last" "${PHP:-php} $here/dump.php $kind"
+    cmp "$out/$kind.python" "$out/$kind.php"
+    echo "$kind: сиды $from–$last совпали; Python $((middle - start)) с, PHP $((SECONDS - middle)) с"
+done

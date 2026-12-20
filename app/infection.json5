@@ -4,6 +4,8 @@
     "source": { "directories": ["packages/engine/src"] },
     "tmpDir": "var/cache/infection",
     "logs": { "text": "var/infection.log" },
-    "testFrameworkOptions": "--testsuite=engine",
+    // Без сверок с прототипом: они задевают почти каждую строку, и мутанты пропускались бы как слишком долгие.
+    "testFrameworkOptions": "--testsuite=engine --exclude-group=prototype",
+    "timeout": 60,
     "minMsi": 90
 }

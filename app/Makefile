@@ -35,8 +35,6 @@ check: cs stan test
 poll:
 	docker compose exec php bin/console bot:poll
 
-# Миры PHP-движка и Python-прототипа на одних сидах: make sverka SEEDS="0 1999"
+# PHP-движок и Python-прототип на одних сидах: make sverka SEEDS="0 1999"
 sverka:
-	python3 -B packages/engine/tests/Prototype/dump_world.py $(SEEDS) > var/worlds-python.txt
-	$(PHP) php packages/engine/tests/Prototype/dump_world.php $(SEEDS) > var/worlds-php.txt
-	cmp var/worlds-python.txt var/worlds-php.txt && echo "Миры совпали."
+	PHP="$(PHP) php" packages/engine/tests/Prototype/sverka.sh $(SEEDS)
