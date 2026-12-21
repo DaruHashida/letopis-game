@@ -50,7 +50,6 @@ final readonly class BattleFought implements GameEvent
             'cell' => self::cell($this->cell),
             'p' => Round::hundredths($this->chance),
             'mode' => $this->mode->value,
-            'helpers' => [],
             'fallen' => $this->fallen,
             'glory' => $this->glory,
             'n_att' => $this->attackers,

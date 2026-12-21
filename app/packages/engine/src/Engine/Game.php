@@ -7,7 +7,9 @@ namespace Poka\Engine\Engine;
 use Poka\Engine\Band\Band;
 use Poka\Engine\Event\EventLog;
 use Poka\Engine\Event\GameEvent;
+use Poka\Engine\Order\InvalidOrder;
 use Poka\Engine\Order\Order;
+use Poka\Engine\Order\OrderValidator;
 use Poka\Engine\Random\RandomSource;
 use Poka\Engine\World\World;
 
@@ -28,6 +30,7 @@ final class Game
         private readonly RandomSource $random,
         private readonly EventLog $events,
         private readonly TickRunner $runner,
+        private readonly OrderValidator $validator,
     ) {
     }
 
@@ -67,10 +70,14 @@ final class Game
         return $this->events;
     }
 
-    /** Наказ вступит в силу в ближайшие 21:00; до тех пор его можно заменить. */
+    /**
+     * Наказ вступит в силу в ближайшие 21:00; до тех пор его можно заменить.
+     *
+     * @throws InvalidOrder
+     */
     public function submitOrder(int $bandId, Order $order): void
     {
-        $this->band($bandId);
+        $this->validator->check($order, $this->band($bandId));
         $this->pending[$bandId] = $order;
     }
 

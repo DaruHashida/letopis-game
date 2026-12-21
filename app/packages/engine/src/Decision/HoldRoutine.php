@@ -59,14 +59,15 @@ final readonly class HoldRoutine
                 return $hire;
             }
         }
+        // Начатый венец доводят; новый начинают, только если есть на что.
         if (null !== $band->wallWork()) {
-            $walls = $this->routines->buildWalls($band);
+            $walls = $this->routines->buildWalls();
             if (null !== $walls) {
                 return $walls;
             }
         }
         if ($band->freeSilver($this->balance) >= $this->balance->richSilver) {
-            $walls = $this->routines->buildWalls($band);
+            $walls = $this->routines->buildWalls();
             if (null !== $walls) {
                 $band->setWallWork($this->balance->wallWork);
 

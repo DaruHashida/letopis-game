@@ -16,6 +16,7 @@ use Poka\Engine\Event\Type\HintSpoken;
 use Poka\Engine\Event\Type\MytDay;
 use Poka\Engine\Geometry\Cell;
 use Poka\Engine\Order\Action;
+use Poka\Engine\Order\InvalidOrder;
 use Poka\Engine\Order\Nrav;
 use Poka\Engine\Order\Order;
 use Poka\Engine\Order\OrderStep;
@@ -55,6 +56,22 @@ final class GameTest extends TestCase
         self::assertSame(144, self::startOf($band));
         $game->advanceTo(289);
         self::assertSame(288, self::startOf($band));
+    }
+
+    #[TestDox('Неверный наказ отвергают сразу, прежний ждущий остаётся')]
+    public function testInvalidOrderIsRejected(): void
+    {
+        $world = Scenario::world(['WFFFF', 'FFFFF', 'FFFFF', 'FFFFF', 'FFFFF']);
+        $game = Arena::game($world, [Scenario::band(new Cell(0, 0), 100)]);
+        $hunt = new Order(Nrav::Bold, [new OrderStep(StepTarget::here(), Action::Hunt)]);
+        $game->submitOrder(0, $hunt);
+
+        try {
+            $game->submitOrder(0, new Order(Nrav::Firm, [new OrderStep(StepTarget::capital(), Action::Take)]));
+            self::fail('Столица не найдена, а наказ взять её принят.');
+        } catch (InvalidOrder) {
+            self::assertSame($hunt, $game->takeOrder(0));
+        }
     }
 
     #[TestDox('В 20:00 застава с мытом за сутки ≥ 1 получает донесение; счётчик обнуляется')]

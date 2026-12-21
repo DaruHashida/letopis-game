@@ -37,6 +37,7 @@ use Poka\Engine\Engine\Phase\PeacefulPhase;
 use Poka\Engine\Engine\Phase\VisibilityPhase;
 use Poka\Engine\Event\EventLog;
 use Poka\Engine\Order\Action;
+use Poka\Engine\Order\OrderValidator;
 use Poka\Engine\Random\RandomSource;
 use Poka\Engine\Random\SeededRandom;
 use Poka\Engine\Rules\Capital\CapitalIncome;
@@ -97,7 +98,7 @@ final class SeasonBuilder
         $events = new EventLog();
         $runner = self::runner($balance, $world, $random, $newcomers, new Reveal($balance, $world, $market), $market, $events);
 
-        return new Game($balance, $world, $bands, new Clock($balance, $tick), $random, $events, $runner);
+        return new Game($balance, $world, $bands, new Clock($balance, $tick), $random, $events, $runner, new OrderValidator($world));
     }
 
     private static function runner(Balance $balance, World $world, RandomSource $random, Newcomers $newcomers, Reveal $reveal, Market $market, EventLog $events): TickRunner

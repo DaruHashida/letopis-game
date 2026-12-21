@@ -46,9 +46,6 @@ final readonly class HireStep implements StepHandler
     public function act(Band $band, OrderStep $step, ?Cell $target, TickContext $ctx): ?Intent
     {
         $village = $this->world->villageAt($band->pos());
-        if ($this->sellFirst && null === $village) {
-            return null;
-        }
         if ($this->sellFirst && $band->furs() >= 1) {
             return new StayIntent(Activity::Selling);
         }

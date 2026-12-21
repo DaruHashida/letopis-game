@@ -97,13 +97,11 @@ final readonly class Routines
             return $capital->hiredToday() < 1 && !$capital->isStarving() ? new StayIntent(Activity::Hiring) : null;
         }
         $village = $this->world->villageAt($band->pos());
-        if (null !== $village && $village->hiredToday() < $this->balance->hirePerVillageDay) {
-            return $free < $this->hiring->price($village) + $this->balance->hireReserve ? null : new StayIntent(Activity::Hiring);
+        if (null === $village || $village->hiredToday() >= $this->balance->hirePerVillageDay || $free < $this->hiring->price($village) + $this->balance->hireReserve) {
+            return null;
         }
-        $pos = $band->pos()->key();
 
-        return $this->toVillage($band, Activity::ToHiring, fn (int $key): bool => $key !== $pos
-            && ($this->world->villageAt(Cell::fromKey($key))?->hiredToday() ?? 0) < $this->balance->hirePerVillageDay);
+        return new StayIntent(Activity::Hiring);
     }
 
     public function ask(Band $band): ?Intent
@@ -118,10 +116,6 @@ final readonly class Routines
         $forest = $this->world->forest();
         if (Terrain::Forest === $this->world->terrain($pos)) {
             if ($forest->left($pos) > 0) {
-                if ($band->furs() >= $this->balance->huntDoneShare * $band->capacity($this->balance)) {
-                    return null;
-                }
-
                 return new StayIntent($big ? Activity::BigGame : Activity::Hunting);
             }
             if (!$band->knowledge()->isDepleted($pos)) {
@@ -184,15 +178,9 @@ final readonly class Routines
      */
     public function toCapital(Band $band, bool $storm, TickContext $ctx): ?Intent
     {
-        if (!$band->knowledge()->capitalKnown()) {
-            return null;
-        }
         $capital = $this->world->capital();
         $cell = $capital->cell();
         $atCapital = $band->pos()->equals($cell);
-        if ($atCapital && $this->holds($band)) {
-            return new StayIntent(Activity::Holding);
-        }
         $tick = $ctx->tick;
         $seen = $band->knowledge()->wallsSeen();
         if (!$storm && !$atCapital && null !== $seen && $tick - $seen->tick < $this->balance->ticksPerDay
@@ -212,7 +200,7 @@ final readonly class Routines
                 return null === $back || $back->equals($band->pos()) ? null : new MoveIntent([$back], Activity::FromWalls);
             }
 
-            return new StayIntent($this->holds($band) ? Activity::Holding : Activity::Occupying);
+            return new StayIntent(Activity::Occupying);
         }
 
         return $this->goTo($band, $cell, $this->balance->capitalRiskWeight, $storm ? Activity::ToStorm : Activity::ToCapital);
@@ -238,13 +226,9 @@ final readonly class Routines
         return $this->walk($band, static fn (int $key): bool => isset($spots[$key]), Activity::ToSiege, true, $this->balance->capitalRiskWeight);
     }
 
-    /** Новый венец начинают, только если есть на что; начатый доводят. */
-    public function buildWalls(Band $band): ?Intent
+    public function buildWalls(): ?Intent
     {
-        if (!$this->holdsHere($band) || $this->world->capital()->walls() >= $this->balance->wallMax) {
-            return null;
-        }
-        if (null === $band->wallWork() && $band->freeSilver($this->balance) < $this->balance->wallCost) {
+        if ($this->world->capital()->walls() >= $this->balance->wallMax) {
             return null;
         }
 
@@ -254,9 +238,6 @@ final readonly class Routines
     /** Вылазка на самого слабого осаждающего, если мы сильнее его в 1,2 раза. */
     public function sortie(Band $band, TickContext $ctx): ?Intent
     {
-        if (!$this->holdsHere($band)) {
-            return null;
-        }
         $target = null;
         foreach ($this->siege->besiegers($ctx->game->bands(), $band) as $besieger) {
             if (null === $target || $this->siege->sortieStrength($besieger, $ctx->tick) < $this->siege->sortieStrength($target, $ctx->tick)) {
@@ -268,11 +249,6 @@ final readonly class Routines
         }
 
         return new AttackIntent($target->id(), AttackMode::Sortie);
-    }
-
-    public function holdStill(Band $band): ?Intent
-    {
-        return $this->holdsHere($band) ? new StayIntent(Activity::Holding) : null;
     }
 
     public function holds(Band $band): bool

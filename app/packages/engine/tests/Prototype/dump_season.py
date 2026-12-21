@@ -89,6 +89,8 @@ def event(t, typ, data):
     data = dict(data)
     if 'from_' in data:
         data['from'] = data.pop('from_')
+    # Союзов в игре нет: помощников в бою не бывает, в правиле 15 этого ключа нет.
+    data.pop('helpers', None)
     return json.dumps([t, RENAME.get(typ, typ), data], ensure_ascii=False, sort_keys=True, separators=(',', ':'))
 
 
