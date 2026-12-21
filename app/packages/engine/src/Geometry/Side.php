@@ -27,6 +27,21 @@ enum Side: int
         return self::from(($number % 8 + 8) % 8);
     }
 
+    /** Как сторону называют в наказе и летописи. */
+    public function word(): string
+    {
+        return match ($this) {
+            self::East => 'восток',
+            self::SouthEast => 'юго-восток',
+            self::South => 'юг',
+            self::SouthWest => 'юго-запад',
+            self::West => 'запад',
+            self::NorthWest => 'северо-запад',
+            self::North => 'север',
+            self::NorthEast => 'северо-восток',
+        };
+    }
+
     /** @return array{float, float} направление для разведки: у диагоналей — по 0,7 */
     public function vector(): array
     {

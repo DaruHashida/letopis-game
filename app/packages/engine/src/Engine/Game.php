@@ -1,0 +1,120 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Poka\Engine\Engine;
+
+use Poka\Engine\Band\Band;
+use Poka\Engine\Event\EventLog;
+use Poka\Engine\Event\GameEvent;
+use Poka\Engine\Order\Order;
+use Poka\Engine\Random\RandomSource;
+use Poka\Engine\World\World;
+
+/**
+ * Сезон целиком: мир, дружины, часы, случай и журнал. Приложение говорит с движком через него.
+ */
+final class Game
+{
+    /** @var array<int, Order> id дружины → наказ, что вступит в силу в ближайшие 21:00 */
+    private array $pending = [];
+
+    /** @param list<Band> $bands по id, id — номер в списке */
+    public function __construct(
+        private readonly Balance $balance,
+        private readonly World $world,
+        private readonly array $bands,
+        private readonly Clock $clock,
+        private readonly RandomSource $random,
+        private readonly EventLog $events,
+        private readonly TickRunner $runner,
+    ) {
+    }
+
+    public function balance(): Balance
+    {
+        return $this->balance;
+    }
+
+    public function world(): World
+    {
+        return $this->world;
+    }
+
+    /** @return list<Band> */
+    public function bands(): array
+    {
+        return $this->bands;
+    }
+
+    public function band(int $id): Band
+    {
+        return $this->bands[$id] ?? throw new \OutOfRangeException(\sprintf('Дружины %d нет.', $id));
+    }
+
+    public function clock(): Clock
+    {
+        return $this->clock;
+    }
+
+    public function random(): RandomSource
+    {
+        return $this->random;
+    }
+
+    public function events(): EventLog
+    {
+        return $this->events;
+    }
+
+    /** Наказ вступит в силу в ближайшие 21:00; до тех пор его можно заменить. */
+    public function submitOrder(int $bandId, Order $order): void
+    {
+        $this->band($bandId);
+        $this->pending[$bandId] = $order;
+    }
+
+    public function takeOrder(int $bandId): ?Order
+    {
+        $order = $this->pending[$bandId] ?? null;
+        unset($this->pending[$bandId]);
+
+        return $order;
+    }
+
+    /** @return list<GameEvent> события всех пройденных тиков */
+    public function advanceTo(int $tick): array
+    {
+        $tick = min($tick, $this->balance->seasonTicks());
+        while ($this->clock->tick() < $tick) {
+            $this->runner->tick($this);
+        }
+
+        return $this->events->drain();
+    }
+
+    public function isOver(): bool
+    {
+        return $this->clock->isSeasonOver();
+    }
+
+    /** Победитель: при найденной столице — по славе, иначе — кто больше клеток обошёл; дальше по серебру и id. */
+    public function winner(): Band
+    {
+        $found = $this->world->capital()->isFound();
+        $best = $this->bands[0];
+        foreach ($this->bands as $band) {
+            if (self::score($band, $found) > self::score($best, $found)) {
+                $best = $band;
+            }
+        }
+
+        return $best;
+    }
+
+    /** @return array{int, float} */
+    private static function score(Band $band, bool $capitalFound): array
+    {
+        return [$capitalFound ? $band->glory()->total() : \count($band->knowledge()->visits()), $band->silver()];
+    }
+}

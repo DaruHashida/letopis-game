@@ -7,10 +7,13 @@ namespace Poka\Engine\World;
 use Poka\Engine\Geometry\Cell;
 
 /**
- * Сколько мехов осталось в каждой клетке леса.
+ * Сколько мехов осталось в каждой клетке леса. Зверь за сезон не возвращается.
  */
-final readonly class ForestStock
+final class ForestStock
 {
+    /** @var array<int, int> ключ клетки → id дружины, что промышляла там последней */
+    private array $lastHunter = [];
+
     /** @param array<int, float> $left ключ клетки → мехов */
     private function __construct(private array $left)
     {
@@ -27,9 +30,19 @@ final readonly class ForestStock
         return new self($left);
     }
 
-    /** Вне леса — ноль. */
     public function left(Cell $cell): float
     {
         return $this->left[$cell->key()] ?? 0.0;
+    }
+
+    public function take(Cell $cell, float $furs, int $bandId): void
+    {
+        $this->left[$cell->key()] = $this->left($cell) - $furs;
+        $this->lastHunter[$cell->key()] = $bandId;
+    }
+
+    public function lastHunter(Cell $cell): ?int
+    {
+        return $this->lastHunter[$cell->key()] ?? null;
     }
 }

@@ -35,6 +35,7 @@ final class Knowledge
     private array $heardWords = [];
 
     private bool $capitalKnown = false;
+    private ?WallsSeen $wallsSeen = null;
 
     public function terrain(Cell $cell): ?Terrain
     {
@@ -97,6 +98,24 @@ final class Knowledge
     public function capitalKnown(): bool
     {
         return $this->capitalKnown;
+    }
+
+    /** Сила защитников, какой её видели у стен в последний раз. */
+    public function wallsSeen(): ?WallsSeen
+    {
+        return $this->wallsSeen;
+    }
+
+    public function rememberWalls(WallsSeen $seen): void
+    {
+        $this->wallsSeen = $seen;
+    }
+
+    /** Летопись огласила находку: столица на своём месте в карте, а когда её узнали — не важно. */
+    public function hearOfCapital(Cell $capital): void
+    {
+        $this->terrain[$capital->key()] = Terrain::Capital;
+        $this->capitalKnown = true;
     }
 
     public function learnTerrain(Cell $cell, Terrain $terrain, int $tick): void

@@ -17,6 +17,9 @@ final class Memory
 
     private ?Grudge $grudge = null;
 
+    /** @var array<int, int> id дружины → тик, когда последний раз её видели рядом */
+    private array $lastSeen = [];
+
     public function beatenBy(int $bandId): ?int
     {
         return $this->beatenBy[$bandId] ?? null;
@@ -40,6 +43,15 @@ final class Memory
     public function rememberPayment(int $bandId, int $tick): void
     {
         $this->paidBy[$bandId] = $tick;
+    }
+
+    /** Видит чужого сейчас; true — если давно не видели и встречу стоит записать. */
+    public function see(int $bandId, int $tick, int $gap): bool
+    {
+        $isNew = $tick - ($this->lastSeen[$bandId] ?? -999) > $gap;
+        $this->lastSeen[$bandId] = $tick;
+
+        return $isNew;
     }
 
     public function holdGrudge(Grudge $grudge): void

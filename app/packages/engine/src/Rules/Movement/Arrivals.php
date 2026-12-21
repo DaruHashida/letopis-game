@@ -8,12 +8,13 @@ use Poka\Engine\Band\Band;
 use Poka\Engine\Event\EventLog;
 use Poka\Engine\Event\Type\Entered;
 use Poka\Engine\Geometry\Cell;
+use Poka\Engine\Rules\Capital\Discovery;
 use Poka\Engine\Rules\Hazard\Dangers;
 use Poka\Engine\Rules\Knowledge\Reveal;
 use Poka\Engine\World\World;
 
 /**
- * Ведёт дружины по их переходам; кто дошёл — входит в клетку.
+ * Ведёт дружины по их переходам; кто дошёл — входит в клетку: обзор, гиблое место, находка столицы.
  */
 final readonly class Arrivals
 {
@@ -21,6 +22,7 @@ final readonly class Arrivals
         private World $world,
         private Reveal $reveal,
         private Dangers $dangers,
+        private Discovery $discovery,
         private EventLog $events,
     ) {
     }
@@ -70,5 +72,8 @@ final readonly class Arrivals
             array_diff_key($band->knowledge()->terrains(), $knownBefore),
         ));
         $this->dangers->strike($band, $tick);
+        if (!$band->isEmpty()) {
+            $this->discovery->enter($band, $tick);
+        }
     }
 }
