@@ -36,7 +36,7 @@ final class Arena
     /** Наказ в силе с этого тика, «здесь» — где дружина стоит. */
     public static function order(Band $band, int $tick, Nrav $nrav, OrderStep ...$steps): void
     {
-        $band->follow(new PlanCursor(new Order($nrav, array_values($steps)), $tick, $band->pos()));
+        $band->follow(new PlanCursor(new Order($nrav, array_values($steps)), $tick));
     }
 
     /** Дружина знает весь мир, но нигде не была. */

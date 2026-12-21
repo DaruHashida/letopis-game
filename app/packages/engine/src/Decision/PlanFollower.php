@@ -115,7 +115,7 @@ final readonly class PlanFollower
             return null;
         }
         // Промысел в выбитом лесу или не в лесу — в ближнем лесу, где есть зверь.
-        if ($step->action->hunts() && ($band->knowledge()->isDepleted($target) || Terrain::Forest !== $this->world->terrain($target))) {
+        if (Action::Hunt === $step->action && ($band->knowledge()->isDepleted($target) || Terrain::Forest !== $this->world->terrain($target))) {
             return $handler->act($band, $step, $target, $ctx);
         }
         if (!$band->pos()->equals($target)) {
@@ -131,7 +131,6 @@ final readonly class PlanFollower
     {
         return match ($step->target->kind) {
             TargetKind::Place => $step->target->cell,
-            TargetKind::Here => $plan->here,
             TargetKind::Capital => $band->knowledge()->capitalKnown() ? $this->world->capital()->cell() : null,
             TargetKind::Side, TargetKind::Road => null,
         };

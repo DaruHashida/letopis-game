@@ -79,7 +79,7 @@ final class Scenario
     /** Дружина с пустым наказом и этим нравом. */
     public static function nrav(Band $band, Nrav $nrav): void
     {
-        $band->follow(new PlanCursor(new Order($nrav, []), 0, $band->pos()));
+        $band->follow(new PlanCursor(new Order($nrav, []), 0));
     }
 
     public static function band(Cell $at, float ...$healths): Band

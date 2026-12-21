@@ -8,7 +8,6 @@ namespace Poka\Engine\Order;
 enum TargetKind: string
 {
     case Place = 'место';
-    case Here = 'здесь';
     case Capital = 'столица';
     case Side = 'сторона';
     case Road = 'дорога';

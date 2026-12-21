@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Poka\Engine\Order;
 
-use Poka\Engine\Geometry\Cell;
-
 /**
- * Где дружина в своём наказе: номер шага, когда наказ вступил в силу, где было «здесь», сколько нанято в шаге.
+ * Где дружина в своём наказе: номер шага, когда наказ вступил в силу, сколько нанято в шаге.
  */
 final class PlanCursor
 {
@@ -20,7 +18,6 @@ final class PlanCursor
     public function __construct(
         public readonly Order $order,
         public readonly int $startTick,
-        public readonly Cell $here,
     ) {
     }
 

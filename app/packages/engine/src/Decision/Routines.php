@@ -110,13 +110,13 @@ final readonly class Routines
     }
 
     /** Промысел здесь, если в лесу есть зверь; иначе — к ближнему лесу, который не знаем выбитым. */
-    public function hunt(Band $band, bool $big, int $tick): ?Intent
+    public function hunt(Band $band, int $tick): ?Intent
     {
         $pos = $band->pos();
         $forest = $this->world->forest();
         if (Terrain::Forest === $this->world->terrain($pos)) {
             if ($forest->left($pos) > 0) {
-                return new StayIntent($big ? Activity::BigGame : Activity::Hunting);
+                return new StayIntent(Activity::Hunting);
             }
             if (!$band->knowledge()->isDepleted($pos)) {
                 // Пришли в выбитый лес: узнали на месте.

@@ -25,7 +25,6 @@ final class HealingTest extends TestCase
 
         self::assertSame([90.0, 90.0, 90.0, 90.0], Scenario::healths($band));
         self::assertSame(8.0, $band->silver());
-        self::assertTrue((new Healing(new Balance()))->isHealed($band));
     }
 
     public function testHealthStopsAtHundred(): void
@@ -37,11 +36,6 @@ final class HealingTest extends TestCase
         }
 
         self::assertSame([100.0, 100.0], Scenario::healths($band));
-    }
-
-    public function testOneWoundedIsEnoughToStay(): void
-    {
-        self::assertFalse((new Healing(new Balance()))->isHealed(Scenario::band(new Cell(0, 0), 100, 89.9)));
     }
 
     public function testCampAndNaturalHealing(): void

@@ -83,7 +83,6 @@ final readonly class Balance
         public float $healCost = 1.0,
         public float $campHeal = 1.5,
         public float $naturalHeal = 0.3,
-        public float $healedHealth = 90.0,
 
         // 12. Гиблые места
         public float $badlyHurtHealth = 40.0,
@@ -103,10 +102,11 @@ final readonly class Balance
 
         // 08. Промысел
         public float $huntRate = 0.5,
-        public float $bigGameRate = 1.0,
-        public float $bigGameInjury = 0.06,
-        public float $bigGameDamageMin = 20.0,
-        public float $bigGameDamageMax = 50.0,
+        public float $beastChance = 0.03,
+        public float $beastFurs = 2.0,
+        public float $beastInjury = 0.5,
+        public float $beastDamageMin = 20.0,
+        public float $beastDamageMax = 50.0,
         public float $huntDoneShare = 0.95,
 
         // 10. Наём

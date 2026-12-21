@@ -32,18 +32,6 @@ final readonly class Healing
         $this->heal($band, $this->balance->naturalHeal);
     }
 
-    /** Шаг «лечиться» сделан. */
-    public function isHealed(Band $band): bool
-    {
-        foreach ($band->people() as $person) {
-            if ($person->health() < $this->balance->healedHealth) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
     private function heal(Band $band, float $amount): void
     {
         foreach ($band->people() as $person) {

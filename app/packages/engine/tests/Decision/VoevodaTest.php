@@ -50,14 +50,14 @@ final class VoevodaTest extends TestCase
     public function testPlanWrapsAround(): void
     {
         [$world, $band] = $this->band(new Cell(0, 0), 100, 100, 100);
-        Arena::order($band, 0, Nrav::Firm, new OrderStep(StepTarget::here(), Action::Hunt, Deadline::Morning), new OrderStep(StepTarget::here(), Action::Wait, Deadline::Morning));
+        Arena::order($band, 0, Nrav::Firm, new OrderStep(StepTarget::place(new Cell(0, 0)), Action::Hunt, Deadline::Morning), new OrderStep(StepTarget::place(new Cell(0, 0)), Action::Ambush, Deadline::Morning));
         $game = Arena::game($world, [$band], tick: 66);
         Arena::tick($game);
         self::assertSame(Activity::Standing, $band->activity(), 'оба срока прошли');
         self::assertSame(2, $band->plan()?->index());
     }
 
-    #[TestDox('«Нанять» в селе, где сегодня уже наняли троих, — `no_hire` раз в сутки и «не вышло»')]
+    #[TestDox('«Продать и нанять» без мехов в селе, где сегодня уже наняли троих, — `no_hire` раз в сутки и «не вышло»')]
     public function testNoHireWhenVillageIsEmpty(): void
     {
         [$world, $band] = $this->band(new Cell(2, 0), 100, 100, 100);
@@ -66,7 +66,7 @@ final class VoevodaTest extends TestCase
         for ($i = 0; $i < 3; ++$i) {
             $village?->recordHire();
         }
-        Arena::order($band, 0, Nrav::Firm, new OrderStep(StepTarget::here(), Action::Hire, count: 2));
+        Arena::order($band, 0, Nrav::Firm, new OrderStep(StepTarget::place(new Cell(2, 0)), Action::SellAndHire, count: 2));
         $game = Arena::game($world, [$band]);
         $events = [...Arena::tick($game), ...Arena::tick($game)];
 
@@ -93,7 +93,7 @@ final class VoevodaTest extends TestCase
     {
         [$world, $band] = $this->band(new Cell(0, 0), 35, 35);
         $band->changeSilver(30);
-        Arena::order($band, 0, Nrav::Firm, new OrderStep(StepTarget::here(), Action::Hunt));
+        Arena::order($band, 0, Nrav::Firm, new OrderStep(StepTarget::place(new Cell(0, 0)), Action::Hunt));
         Arena::tick(Arena::game($world, [$band]));
 
         self::assertSame(Activity::ToHealing, $band->activity());
@@ -104,7 +104,7 @@ final class VoevodaTest extends TestCase
     {
         [$world, $band] = $this->band(new Cell(0, 0), 35, 35, 35, 35);
         $band->changeSilver(22);
-        Arena::order($band, 0, Nrav::Firm, new OrderStep(StepTarget::here(), Action::Hunt));
+        Arena::order($band, 0, Nrav::Firm, new OrderStep(StepTarget::place(new Cell(0, 0)), Action::Hunt));
         Arena::tick(Arena::game($world, [$band]));
 
         self::assertSame(Activity::Hunting, $band->activity());
@@ -144,7 +144,7 @@ final class VoevodaTest extends TestCase
     public function testAmbushStrikesFromNextTick(): void
     {
         [$world, $ambusher] = $this->band(new Cell(2, 2), 100, 100);
-        Arena::order($ambusher, 0, Nrav::Firm, new OrderStep(StepTarget::here(), Action::Ambush));
+        Arena::order($ambusher, 0, Nrav::Firm, new OrderStep(StepTarget::place(new Cell(2, 2)), Action::Ambush));
         $first = self::passer(1, new Cell(3, 2), $world);
         $second = self::passer(2, new Cell(1, 2), $world);
         $second->setOut(self::transit(new Cell(1, 2), $world, 2));

@@ -11,6 +11,7 @@ use Poka\Engine\Band\Newcomers;
 use Poka\Engine\Engine\Balance;
 use Poka\Engine\Event\EventLog;
 use Poka\Engine\Event\EventType;
+use Poka\Engine\Event\Type\BeastAttacked;
 use Poka\Engine\Event\Type\Hunted;
 use Poka\Engine\Geometry\Cell;
 use Poka\Engine\Random\SeededRandom;
@@ -39,18 +40,18 @@ final class EconomyTest extends TestCase
     {
         $world = Scenario::world(['WF', 'FF'], furs: 5);
         $band = self::loaded(3, 24);
-        $this->hunting($world)->hunt($band, false, 7);
+        $this->hunting($world, new ScriptedRandom(0.99))->hunt($band, 7);
 
         self::assertSame(25.5, $band->furs());
         self::assertSame(3.5, $world->forest()->left(new Cell(0, 0)));
-        self::assertEquals([new Hunted(7, 0, new Cell(0, 0), 1.5, false, false)], $this->events->drain());
+        self::assertEquals([new Hunted(7, 0, new Cell(0, 0), 1.5, false)], $this->events->drain());
     }
 
     #[TestDox('Промысел: при 28 мехах в мешках на 30 взяли 1,5 — шаг сделан')]
     public function testHuntFillsBags(): void
     {
         $band = self::loaded(3, 28);
-        $this->hunting(Scenario::world(['WF', 'FF']))->hunt($band, false, 7);
+        $this->hunting(Scenario::world(['WF', 'FF']), new ScriptedRandom(0.99))->hunt($band, 7);
 
         self::assertSame(29.5, $band->furs());
     }
@@ -60,26 +61,44 @@ final class EconomyTest extends TestCase
     {
         $world = Scenario::world(['WF', 'FF'], furs: 1);
         $band = self::loaded(4, 0);
-        $this->hunting($world)->hunt($band, false, 7);
+        $this->hunting($world)->hunt($band, 7);
 
         self::assertSame(1.0, $band->furs());
         self::assertTrue($band->knowledge()->isDepleted(new Cell(0, 0)));
         self::assertSame(0, $world->forest()->lastHunter(new Cell(0, 0)));
-        self::assertEquals([new Hunted(7, 0, new Cell(0, 0), 1.0, false, true)], $this->events->drain());
+        self::assertEquals([new Hunted(7, 0, new Cell(0, 0), 1.0, true)], $this->events->drain());
     }
 
-    #[TestDox('Крупный зверь: вдвое больше мехов; случай 0,05 — рана, 0,07 — нет')]
-    public function testBigGameMayMaul(): void
+    #[TestDox('Крупный зверь: 3 человека, 10 мехов, в лесу 20; случай 0,02 — вышел, взяли 1,5 + 6; 0,03 — не вышел')]
+    public function testBeastComesWhileHunting(): void
+    {
+        $world = Scenario::world(['WF', 'FF'], furs: 20);
+        $band = self::loaded(3, 10);
+        $this->hunting($world, new ScriptedRandom(0.03))->hunt($band, 7);
+        self::assertSame(11.5, $band->furs());
+
+        $world = Scenario::world(['WF', 'FF'], furs: 20);
+        $band = self::loaded(3, 10);
+        $this->events->drain();
+        $this->hunting($world, new ScriptedRandom(0.02, 0.5))->hunt($band, 7);
+        self::assertSame(17.5, $band->furs());
+        self::assertSame(12.5, $world->forest()->left(new Cell(0, 0)));
+        self::assertSame([100.0, 100.0, 100.0], Scenario::healths($band));
+        self::assertEquals(new BeastAttacked(7, 0, new Cell(0, 0), 6.0, false, []), $this->events->drain()[1]);
+    }
+
+    #[TestDox('Вышел зверь, бросок на рану 0,49 — один теряет U(20, 50); погиб последний — разгром')]
+    public function testBeastMayMaul(): void
     {
         $band = self::loaded(3, 0);
-        $this->hunting(Scenario::world(['WF', 'FF']), new ScriptedRandom(0.07))->hunt($band, true, 7);
-        self::assertSame(3.0, $band->furs());
-        self::assertSame([100.0, 100.0, 100.0], Scenario::healths($band));
-
-        $this->events->drain();
-        $this->hunting(Scenario::world(['WF', 'FF']), new ScriptedRandom(0.05, 1, 0.0))->hunt($band, true, 8);
+        $this->hunting(Scenario::world(['WF', 'FF']), new ScriptedRandom(0.0, 0.49, 1, 0.0))->hunt($band, 8);
         self::assertSame([100.0, 80.0, 100.0], Scenario::healths($band));
-        self::assertSame([EventType::Hunted, EventType::BeastAttacked], array_map(static fn ($e) => $e->type(), $this->events->drain()));
+        self::assertEquals(new BeastAttacked(8, 0, new Cell(0, 0), 6.0, true, []), $this->events->drain()[1]);
+
+        $lone = Scenario::band(new Cell(0, 0), 15);
+        $this->hunting(Scenario::world(['WF', 'FF']), new ScriptedRandom(0.0, 0.0, 0, 0.0))->hunt($lone, 9);
+        self::assertTrue($lone->isEmpty());
+        self::assertSame([EventType::Hunted, EventType::BeastAttacked, EventType::Wiped], array_map(static fn ($e) => $e->type(), $this->events->drain()));
     }
 
     #[TestDox('Торг: 30 мехов на торге — 105,5, в деревне — 52,75; после 72 проданных 10 мехов — 16')]

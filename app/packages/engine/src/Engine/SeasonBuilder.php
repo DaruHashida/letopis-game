@@ -17,13 +17,11 @@ use Poka\Engine\Decision\Rule\SelfHeal;
 use Poka\Engine\Decision\Step\AskStep;
 use Poka\Engine\Decision\Step\CapitalStep;
 use Poka\Engine\Decision\Step\ExploreStep;
-use Poka\Engine\Decision\Step\HealStep;
 use Poka\Engine\Decision\Step\HireStep;
 use Poka\Engine\Decision\Step\HuntStep;
 use Poka\Engine\Decision\Step\PostStep;
 use Poka\Engine\Decision\Step\RoadStep;
 use Poka\Engine\Decision\Step\SellStep;
-use Poka\Engine\Decision\Step\StandStep;
 use Poka\Engine\Decision\Voevoda;
 use Poka\Engine\Engine\Phase\AnnouncePhase;
 use Poka\Engine\Engine\Phase\CapitalPhase;
@@ -98,7 +96,7 @@ final class SeasonBuilder
         $events = new EventLog();
         $runner = self::runner($balance, $world, $random, $newcomers, new Reveal($balance, $world, $market), $market, $events);
 
-        return new Game($balance, $world, $bands, new Clock($balance, $tick), $random, $events, $runner, new OrderValidator($world));
+        return new Game($balance, $world, $bands, new Clock($balance, $tick), $random, $events, $runner, new OrderValidator());
     }
 
     private static function runner(Balance $balance, World $world, RandomSource $random, Newcomers $newcomers, Reveal $reveal, Market $market, EventLog $events): TickRunner
@@ -116,23 +114,15 @@ final class SeasonBuilder
         $loot = new Loot($balance);
         $routines = new Routines($balance, $world, $pathfinder, new Explorer($balance, $pathfinder), $hiring, $asking, $siege, $nravs, $sighting, $random, $events);
         $hold = new HoldRoutine($balance, $world, $routines, $fleeCell, $events);
-        $hireStep = static fn (bool $sellFirst): HireStep => new HireStep($balance, $world, $hiring, $routines, $events, $sellFirst);
-        $huntStep = new HuntStep($balance, $routines);
         $postStep = new PostStep($routines);
-        $standStep = new StandStep();
         $capitalStep = new CapitalStep($balance, $world, $siege, $routines);
         $handlers = [
-            Action::Hunt->value => $huntStep,
-            Action::BigGame->value => $huntStep,
+            Action::Hunt->value => new HuntStep($balance, $routines),
             Action::Sell->value => new SellStep($world),
-            Action::SellAndHire->value => $hireStep(true),
-            Action::Hire->value => $hireStep(false),
-            Action::Heal->value => new HealStep($healing, $routines),
+            Action::SellAndHire->value => new HireStep($balance, $world, $hiring, $routines, $events),
             Action::Ask->value => new AskStep($routines),
             Action::Ambush->value => $postStep,
             Action::TollPost->value => $postStep,
-            Action::Wait->value => $standStep,
-            Action::Rest->value => $standStep,
             Action::Take->value => $capitalStep,
             Action::Siege->value => $capitalStep,
             Action::Hold->value => $capitalStep,

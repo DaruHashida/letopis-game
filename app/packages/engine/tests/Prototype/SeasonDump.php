@@ -71,7 +71,6 @@ final class SeasonDump
     {
         return match ($where[0]) {
             'место' => StepTarget::place(new Cell(...$where[1])),
-            'здесь' => StepTarget::here(),
             'столица' => StepTarget::capital(),
             'дорога' => StepTarget::road(),
             'сторона' => StepTarget::side(self::side($where[1])),

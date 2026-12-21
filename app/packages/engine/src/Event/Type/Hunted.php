@@ -18,7 +18,6 @@ final readonly class Hunted implements GameEvent
         public int $bandId,
         public Cell $cell,
         public float $furs,
-        public bool $big,
         public bool $empty,
     ) {
     }
@@ -39,7 +38,6 @@ final readonly class Hunted implements GameEvent
             'band' => $this->bandId,
             'cell' => self::cell($this->cell),
             'n' => $this->furs,
-            'big' => $this->big,
             'empty' => $this->empty,
         ];
     }

@@ -17,7 +17,7 @@ P = dict(
     CAPITAL_MIN_EDGE=3, CAPITAL_MIN_START=10, START_MIN_DIST=8,
     START_PEOPLE=3, START_SILVER=45, MAX_PEOPLE=8, CAP_PER_PERSON=10,
     HUNT_RATE=0.5, FOREST_STOCK=30,
-    BIG_GAME_MULT=2.0, BIG_GAME_INJURY=0.06, BIG_GAME_DMG=(20, 50),
+    BEAST_CHANCE=0.03, BEAST_FURS=2.0, BEAST_INJURY=0.5, BEAST_DMG=(20, 50),  # крупный зверь попадается на промысле
     FUR_PRICE=4, PRICE_FLOOR=0.4, PRICE_SAT=120,
     UPKEEP=5, HIRE_COST=50, HIRE_PER_VILLAGE_DAY=3, HIRE_ESCALATE=True, MYT_SHARE=0,  # 15% с чужих продаж убраны: давали ~3 серебра за сезон
     MYT_GLORY=10, MYT_R=2, MYT_NPC=0.65, MYT_NPC_GLORY=0.1, SIEGE_STORM=0.75, SORTIE_EDGE=1.2, SORTIE_ANY_HEALTH=True, SIEGE_COLD_NO_HEAL=True,
@@ -1928,22 +1928,27 @@ class Game:
     def stay(self, b, p):
         w = self.world
         lab = p['label']
-        if lab in ('промышляет', 'охотится на зверя'):
-            rate = P['HUNT_RATE'] * (P['BIG_GAME_MULT'] if lab == 'охотится на зверя' else 1)
-            take = min(rate * b.n, w.stock[b.pos], b.cap() - b.furs)
+        if lab == 'промышляет':
+            take = min(P['HUNT_RATE'] * b.n, w.stock[b.pos], b.cap() - b.furs)
             b.furs += take
             w.stock[b.pos] -= take
             if not hasattr(w, 'last_hunt'):
                 w.last_hunt = {}
             w.last_hunt[b.pos] = (b.id, self.tick)
             if self.trace:
-                self.ev('hunt', band=b.id, cell=b.pos, n=take, big=lab == 'охотится на зверя',
-                        empty=w.stock[b.pos] <= 0)
+                self.ev('hunt', band=b.id, cell=b.pos, n=take, empty=w.stock[b.pos] <= 0)
             if w.stock[b.pos] <= 0:
                 b.depleted.add(b.pos)
-            if lab == 'охотится на зверя' and self.rng.random() < P['BIG_GAME_INJURY']:
-                d = self.hurt(b, *P['BIG_GAME_DMG'], one=True)
-                self.ev('beast', band=b.id, died=d, names=b._last_dead, cell=b.pos)
+            # крупный зверь: пока в лесу есть зверь и в мешках место, он может выйти на промысел
+            if w.stock[b.pos] > 0 and b.furs < b.cap() and self.rng.random() < P['BEAST_CHANCE']:
+                n = min(P['BEAST_FURS'] * b.n, w.stock[b.pos], b.cap() - b.furs)
+                b.furs += n
+                w.stock[b.pos] -= n
+                if w.stock[b.pos] <= 0:
+                    b.depleted.add(b.pos)
+                hurt = self.rng.random() < P['BEAST_INJURY']
+                d = self.hurt(b, *P['BEAST_DMG'], one=True) if hurt else 0
+                self.ev('beast', band=b.id, cell=b.pos, n=n, hurt=hurt, died=d, names=b._last_dead if hurt else [])
                 if not b.n:
                     self.wipe(b, None)
         elif lab == 'берёт пошлину' and P.get('MYT_NPC'):

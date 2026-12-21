@@ -19,7 +19,7 @@ use Poka\Engine\Order\PlanCursor;
 use Poka\Engine\Rules\Economy\Hiring;
 use Poka\Engine\World\World;
 
-/** «Нанять N» и «продать и нанять N»: сначала продают все меха, потом нанимают по одному за тик. */
+/** «Продать и нанять N»: сначала продают все меха, потом нанимают по одному за тик. */
 final readonly class HireStep implements StepHandler
 {
     public function __construct(
@@ -28,13 +28,12 @@ final readonly class HireStep implements StepHandler
         private Hiring $hiring,
         private Routines $routines,
         private EventLog $events,
-        private bool $sellFirst,
     ) {
     }
 
     public function isDone(Band $band, OrderStep $step, ?Cell $target, PlanCursor $plan): bool
     {
-        if ($this->sellFirst && $band->furs() >= 1) {
+        if ($band->furs() >= 1) {
             return false;
         }
 
@@ -46,7 +45,7 @@ final readonly class HireStep implements StepHandler
     public function act(Band $band, OrderStep $step, ?Cell $target, TickContext $ctx): ?Intent
     {
         $village = $this->world->villageAt($band->pos());
-        if ($this->sellFirst && $band->furs() >= 1) {
+        if ($band->furs() >= 1) {
             return new StayIntent(Activity::Selling);
         }
         if (null !== $village && $village->hiredToday() >= $this->balance->hirePerVillageDay) {

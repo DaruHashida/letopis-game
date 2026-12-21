@@ -36,7 +36,7 @@ final class OrderTest extends TestCase
     #[TestDox('Исход шага сообщают только при смене; новый наказ — с чистого листа')]
     public function testStepReportedOnChange(): void
     {
-        $plan = new PlanCursor(new Order(Nrav::Firm, []), 0, new Cell(0, 0));
+        $plan = new PlanCursor(new Order(Nrav::Firm, []), 0);
         self::assertTrue($plan->report(0, StepStatus::Stuck));
         self::assertFalse($plan->report(0, StepStatus::Stuck));
         self::assertTrue($plan->report(0, StepStatus::Done));
@@ -49,35 +49,36 @@ final class OrderTest extends TestCase
         self::assertSame([Gait::Stealth, Gait::Normal, Gait::Normal], array_map(static fn (Nrav $nrav): Gait => $nrav->gait(), Nrav::cases()));
     }
 
-    #[TestDox('Годный наказ: деревня, лес, поле, дорога к столице и сторона света')]
+    #[TestDox('Годный наказ: деревня, лес, засада в поле, дорога к столице и сторона света')]
     public function testValidOrder(): void
     {
         [$validator, $band] = $this->setUpOrder();
         $validator->check(new Order(Nrav::Quiet, [
             new OrderStep(StepTarget::place(new Cell(2, 0)), Action::SellAndHire, count: 3),
-            new OrderStep(StepTarget::place(new Cell(0, 0)), Action::BigGame),
+            new OrderStep(StepTarget::place(new Cell(0, 0)), Action::Hunt),
             new OrderStep(StepTarget::side(Side::North), Action::Explore),
         ]), $band);
         $validator->check(new Order(Nrav::Bold, [
-            new OrderStep(StepTarget::here(), Action::Ambush),
+            new OrderStep(StepTarget::place(new Cell(1, 0)), Action::Ambush),
             new OrderStep(StepTarget::road(), Action::Go),
         ]), $band);
         $this->addToAssertionCount(1);
     }
 
-    #[TestDox('Отвергается: четвёртый шаг, наём больше трёх, промысел в деревне, неизвестная столица и клетка')]
+    #[TestDox('Отвергается: четвёртый шаг, наём больше трёх, промысел в деревне, засада в деревне, неизвестная столица и клетка')]
     public function testInvalidOrders(): void
     {
         [$validator, $band] = $this->setUpOrder();
-        $wait = new OrderStep(StepTarget::here(), Action::Wait);
+        $hunt = new OrderStep(StepTarget::place(new Cell(0, 0)), Action::Hunt);
         $cases = [
-            'четыре шага' => [$wait, $wait, $wait, $wait],
-            'нанять четверых' => [new OrderStep(StepTarget::place(new Cell(2, 0)), Action::Hire, count: 4)],
-            'нанять ноль' => [new OrderStep(StepTarget::place(new Cell(2, 0)), Action::Hire, count: 0)],
+            'четыре шага' => [$hunt, $hunt, $hunt, $hunt],
+            'нанять четверых' => [new OrderStep(StepTarget::place(new Cell(2, 0)), Action::SellAndHire, count: 4)],
+            'нанять ноль' => [new OrderStep(StepTarget::place(new Cell(2, 0)), Action::SellAndHire, count: 0)],
             'промысел в деревне' => [new OrderStep(StepTarget::place(new Cell(2, 0)), Action::Hunt)],
+            'засада в деревне' => [new OrderStep(StepTarget::place(new Cell(2, 0)), Action::Ambush)],
             'столица неизвестна' => [new OrderStep(StepTarget::capital(), Action::Take)],
-            'клетка неизвестна' => [new OrderStep(StepTarget::place(new Cell(4, 4)), Action::Wait)],
-            'разведка не в сторону' => [new OrderStep(StepTarget::here(), Action::Explore)],
+            'клетка неизвестна' => [new OrderStep(StepTarget::place(new Cell(4, 4)), Action::Ambush)],
+            'разведка не в сторону' => [new OrderStep(StepTarget::place(new Cell(1, 0)), Action::Explore)],
         ];
         foreach ($cases as $what => $steps) {
             try {
@@ -98,6 +99,6 @@ final class OrderTest extends TestCase
             $band->knowledge()->learnTerrain(new Cell($x, $y), $world->terrain(new Cell($x, $y)), 0);
         }
 
-        return [new OrderValidator($world), $band];
+        return [new OrderValidator(), $band];
     }
 }

@@ -71,7 +71,7 @@ final readonly class PeacefulPhase implements TickPhase
     {
         $tick = $ctx->tick;
         match ($activity) {
-            Activity::Hunting, Activity::BigGame => $this->hunting->hunt($band, Activity::BigGame === $activity, $tick),
+            Activity::Hunting => $this->hunting->hunt($band, $tick),
             Activity::TollPost => $this->myt->collect($band, $ctx->game),
             Activity::Asking => $this->asking->ask($band, $tick),
             Activity::Selling => $this->selling->sell($band, $this->world->villageAt($band->pos()) ?? throw new \LogicException('Продают только в деревне.'), $tick),

@@ -48,14 +48,14 @@ packages/engine/src/
 │   ├── Order.php              нрав и до трёх шагов
 │   ├── OrderStep.php          куда, что, до, сколько
 │   ├── StepTarget.php         вид «куда» и его данные (клетка, сторона, id дружины)
-│   ├── TargetKind.php         enum: место, здесь, столица, сторона, дорога
+│   ├── TargetKind.php         enum: место, столица, сторона, дорога
 │   ├── Action.php             enum: 16 действий
 │   ├── Deadline.php           enum: до утра 66, до полудня 90, до вечера 138, пока
 │   ├── Nrav.php               enum: тихо, твёрдо, лихо; fleeRatio(), gait(), behaviour()
 │   ├── Gait.php               enum: обычный 1,0, скрытный 1,15
 │   ├── OrderValidator.php     таблица «куда → что» из 04-nakaz.md
 │   ├── OrderTextParser.php    «/наказ …» → Order
-│   ├── PlanCursor.php         номер шага, t₀, «здесь», нанято в шаге, состояния шагов
+│   ├── PlanCursor.php         номер шага, t₀, нанято в шаге, состояния шагов
 │   └── StepStatus.php         enum: ждёт, идёт, сделан, истёк, не вышло
 ├── Spec/                      условия: изранены, богаты, можно нанять, можно засаду здесь…
 ├── Decision/

@@ -28,33 +28,45 @@ final readonly class Hunting
     ) {
     }
 
-    /** @param bool $big крупный зверь: вдвое больше мехов, но может ранить */
-    public function hunt(Band $band, bool $big, int $tick): void
+    public function hunt(Band $band, int $tick): void
     {
         $cell = $band->pos();
-        $forest = $this->world->forest();
-        $rate = $big ? $this->balance->bigGameRate : $this->balance->huntRate;
-        $taken = min($rate * $band->size(), $forest->left($cell), $band->capacity($this->balance) - $band->furs());
-        $band->changeFurs($taken);
-        $forest->take($cell, $taken, $band->id());
-        $empty = $forest->left($cell) <= 0;
-        $this->events->record(new Hunted($tick, $band->id(), $cell, $taken, $big, $empty));
-        if ($empty) {
-            $band->knowledge()->markDepleted($cell);
-        }
-        if ($big && $this->random->float() < $this->balance->bigGameInjury) {
-            $this->maul($band, $tick);
+        $taken = $this->take($band, $this->balance->huntRate * $band->size());
+        $this->events->record(new Hunted($tick, $band->id(), $cell, $taken, $this->world->forest()->left($cell) <= 0));
+        if ($this->world->forest()->left($cell) > 0 && $band->furs() < $band->capacity($this->balance) && $this->random->float() < $this->balance->beastChance) {
+            $this->beast($band, $tick);
         }
     }
 
-    private function maul(Band $band, int $tick): void
+    /** Вышел крупный зверь: его берут, но он может ранить. */
+    private function beast(Band $band, int $tick): void
     {
-        $victim = $band->people()[$this->random->int(0, $band->size() - 1)];
-        $victim->hurt($this->random->uniform($this->balance->bigGameDamageMin, $this->balance->bigGameDamageMax));
-        $dead = $band->removeDead();
-        $this->events->record(new BeastAttacked($tick, $band->id(), $dead, $band->pos()));
+        $taken = $this->take($band, $this->balance->beastFurs * $band->size());
+        $dead = [];
+        $hurt = $this->random->float() < $this->balance->beastInjury;
+        if ($hurt) {
+            $victim = $band->people()[$this->random->int(0, $band->size() - 1)];
+            $victim->hurt($this->random->uniform($this->balance->beastDamageMin, $this->balance->beastDamageMax));
+            $dead = $band->removeDead();
+        }
+        $this->events->record(new BeastAttacked($tick, $band->id(), $band->pos(), $taken, $hurt, $dead));
         if ($band->isEmpty()) {
             $this->wipe->apply($band, $tick, WipeReason::Beaten);
         }
+    }
+
+    /** Берут сколько дадут лес и мешки; выбили лес — знают. */
+    private function take(Band $band, float $wanted): float
+    {
+        $cell = $band->pos();
+        $forest = $this->world->forest();
+        $taken = min($wanted, $forest->left($cell), $band->capacity($this->balance) - $band->furs());
+        $band->changeFurs($taken);
+        $forest->take($cell, $taken, $band->id());
+        if ($forest->left($cell) <= 0) {
+            $band->knowledge()->markDepleted($cell);
+        }
+
+        return $taken;
     }
 }

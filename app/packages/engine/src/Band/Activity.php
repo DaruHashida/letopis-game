@@ -15,13 +15,11 @@ enum Activity: string
     case Camping = 'стоит лагерем';
     case Healing = 'лечится';
     case Hunting = 'промышляет';
-    case BigGame = 'охотится на зверя';
     case Selling = 'продаёт меха';
     case Hiring = 'нанимает';
     case Asking = 'расспрашивает';
     case InAmbush = 'в засаде';
     case TollPost = 'берёт пошлину';
-    case Waiting = 'ждёт';
     case Holding = 'держит столицу';
     case Occupying = 'занимает столицу';
     case Sieging = 'осаждает столицу';

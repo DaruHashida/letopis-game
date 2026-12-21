@@ -46,8 +46,9 @@ final class GameTest extends TestCase
     {
         $world = Scenario::world(['WFFFF', 'FFFFF', 'FFFFF', 'FFFFF', 'FFFFF']);
         $band = Scenario::band(new Cell(0, 0), 100);
+        Arena::knowAll($band, $world);
         $game = Arena::game($world, [$band], tick: 140);
-        $game->submitOrder(0, new Order(Nrav::Bold, [new OrderStep(StepTarget::here(), Action::Hunt)]));
+        $game->submitOrder(0, new Order(Nrav::Bold, [new OrderStep(StepTarget::place(new Cell(0, 0)), Action::Hunt)]));
         $game->advanceTo(144);
         self::assertNull($band->plan());
 
@@ -62,8 +63,10 @@ final class GameTest extends TestCase
     public function testInvalidOrderIsRejected(): void
     {
         $world = Scenario::world(['WFFFF', 'FFFFF', 'FFFFF', 'FFFFF', 'FFFFF']);
-        $game = Arena::game($world, [Scenario::band(new Cell(0, 0), 100)]);
-        $hunt = new Order(Nrav::Bold, [new OrderStep(StepTarget::here(), Action::Hunt)]);
+        $band = Scenario::band(new Cell(0, 0), 100);
+        Arena::knowAll($band, $world);
+        $game = Arena::game($world, [$band]);
+        $hunt = new Order(Nrav::Bold, [new OrderStep(StepTarget::place(new Cell(0, 0)), Action::Hunt)]);
         $game->submitOrder(0, $hunt);
 
         try {

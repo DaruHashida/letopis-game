@@ -24,11 +24,6 @@ final readonly class StepTarget
         return new self(TargetKind::Place, $cell);
     }
 
-    public static function here(): self
-    {
-        return new self(TargetKind::Here);
-    }
-
     public static function capital(): self
     {
         return new self(TargetKind::Capital);
