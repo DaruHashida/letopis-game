@@ -28,11 +28,8 @@ jobs:
       - run: vendor/bin/phpstan analyse --no-progress
       - run: vendor/bin/phpunit --coverage-text --only-summary-for-coverage-text
       - run: vendor/bin/infection --threads=max --no-progress
-      - name: Сверка миров с прототипом
-        run: |
-          python3 -B packages/engine/tests/Prototype/dump_world.py 0 1999 > var/python.txt
-          php packages/engine/tests/Prototype/dump_world.php 0 1999 > var/php.txt
-          cmp var/python.txt var/php.txt
+      - name: Сверка с прототипом
+        run: packages/engine/tests/Prototype/sverka.sh 0 1999
 
   deploy:
     needs: check

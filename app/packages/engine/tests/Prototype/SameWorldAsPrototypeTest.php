@@ -8,7 +8,7 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Тот же сид даёт ту же карту, что Python-прототип. Эталоны сняты dump_world.py; свежая сверка — `make sverka`.
+ * Тот же сид даёт ту же карту, что Python-прототип. Эталоны сняты dump_world.py; полная сверка — `make sverka`.
  */
 final class SameWorldAsPrototypeTest extends TestCase
 {

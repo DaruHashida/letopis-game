@@ -15,7 +15,7 @@
 | `make up` | ставит зависимости, поднимает nginx, php-fpm, PostgreSQL, Redis, RabbitMQ |
 | `make check` | стиль, PHPStan, тесты с покрытием |
 | `make infection` | мутационные тесты движка |
-| `make sverka` | сверяет 2000 карт с прототипом; нужен `python3` |
+| `make sverka` | сверяет с прототипом карты, дружины, знание и пути на 2000 сидах и ходьбу на 40; нужен `python3` |
 | `make poll` | бот отвечает с этой машины, без вебхука |
 
 Живость — <http://localhost:8080/health>. Другой порт — `HTTP_PORT=8081 make up`.

@@ -4,13 +4,10 @@ python3 -B dump_world.py ОТ ДО      — sha256 дампа для каждо�
 python3 -B dump_world.py СИД        — сам дамп
 Формат — как у WorldDump.php.
 """
-import hashlib
 import random
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[5] / 'pravila' / 'prototip'))
-from dvizhok import World  # noqa: E402
+from common import main
+from dvizhok import World
 
 
 def cells(items):
@@ -37,8 +34,4 @@ def dump(seed):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 2:
-        sys.stdout.write(dump(int(sys.argv[1])))
-    else:
-        for s in range(int(sys.argv[1]), int(sys.argv[2]) + 1):
-            print(s, hashlib.sha256(dump(s).encode()).hexdigest())
+    main(dump)
