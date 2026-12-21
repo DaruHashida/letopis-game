@@ -8,10 +8,12 @@ use Poka\Engine\Band\Band;
 use Poka\Engine\Band\Person;
 use Poka\Engine\Band\Transit;
 use Poka\Engine\Event\EventLog;
+use Poka\Engine\Event\EventType;
 use Poka\Engine\Event\GameEvent;
 use Poka\Engine\Geometry\Cell;
 use Poka\Engine\Geometry\Side;
 use Poka\Engine\Order\Gait;
+use Poka\Engine\Rules\Capital\Discovery;
 use Poka\Engine\Rules\Economy\Healing;
 use Poka\Engine\Rules\Hazard\Dangers;
 use Poka\Engine\Rules\Knowledge\Visibility;
@@ -51,7 +53,8 @@ final class WalkDump
         $this->events = new EventLog();
         $wipe = new Wipe($season->balance, $season->world->capital(), $this->events);
         $dangers = new Dangers($season->balance, $season->world, $season->random, $wipe, $this->events);
-        $this->arrivals = new Arrivals($season->world, $season->reveal, $dangers, $this->events);
+        $discovery = new Discovery($season->balance, $season->world->capital(), $this->events);
+        $this->arrivals = new Arrivals($season->world, $season->reveal, $dangers, $discovery, $this->events);
         $this->visibility = new Visibility($season->balance, $season->world->capital(), $season->random);
         $this->upkeep = new Upkeep($season->balance, $wipe, $this->events);
         $this->respawn = new Respawn($season->balance, $season->newcomers, $this->events);
@@ -77,7 +80,7 @@ final class WalkDump
 
         return implode("\n", [
             ...$walk->out,
-            ...array_map(self::event(...), $walk->events->drain()),
+            ...array_map(self::event(...), array_filter($walk->events->drain(), static fn (GameEvent $event): bool => EventType::CapitalFound !== $event->type())),
             'random '.$walk->season->random->int(0, 0xFFFFFFFE),
         ])."\n";
     }

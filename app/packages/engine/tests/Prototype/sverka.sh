@@ -18,15 +18,25 @@ run() { # что, расширение, последний сид, команд�
     cat "$out/$1.$2."* > "$out/$1.$2"
 }
 
-for kind in world bands paths walk; do
+# Наказы ботов для сезона пишет прототип, читает PHP.
+export NAKAZY=$out/nakazy
+
+for kind in world bands paths walk season; do
     last=$to
-    # Ходьба — десять суток игры на сид, прототипу это четыре секунды.
-    if [ "$kind" = walk ] && [ $((last - from)) -gt 39 ]; then
-        last=$((from + 39))
+    # Ходьба — десять суток игры на сид, прототипу это четыре секунды; сезон — четырнадцать суток с ботами.
+    case $kind in
+        walk) many=40 ;;
+        season) many=200 ;;
+        *) many=0 ;;
+    esac
+    if [ "$many" -gt 0 ]; then
         chunk=5
+        if [ $((last - from)) -ge "$many" ]; then
+            last=$((from + many - 1))
+        fi
     fi
-    rm -rf "$out/$kind".*
-    mkdir -p "$out"
+    rm -rf "$out/$kind".* "$NAKAZY"
+    mkdir -p "$out" "$NAKAZY"
     start=$SECONDS
     run "$kind" python "$last" "python3 -B $here/dump_$kind.py"
     middle=$SECONDS

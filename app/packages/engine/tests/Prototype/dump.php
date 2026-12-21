@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
-// Дамп PHP-движка для сверки с прототипом: php dump.php world|bands|paths|walk ОТ ДО — хеши, с одним сидом — сам дамп.
+// Дамп PHP-движка для сверки с прототипом: php dump.php world|bands|paths|walk|season ОТ ДО — хеши, с одним сидом — сам дамп.
 
 use Poka\Engine\Tests\Prototype\BandsDump;
 use Poka\Engine\Tests\Prototype\PathsDump;
+use Poka\Engine\Tests\Prototype\SeasonDump;
 use Poka\Engine\Tests\Prototype\WalkDump;
 use Poka\Engine\Tests\Prototype\WorldDump;
 
@@ -16,6 +17,7 @@ $dump = match ($argv[1]) {
     'bands' => BandsDump::ofSeed(...),
     'paths' => PathsDump::ofSeed(...),
     'walk' => WalkDump::ofSeed(...),
+    'season' => SeasonDump::ofSeed(...),
     default => throw new InvalidArgumentException("Нет такого дампа: {$argv[1]}."),
 };
 if (3 === $argc) {
