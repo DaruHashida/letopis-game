@@ -7,6 +7,9 @@ namespace Poka\Engine\Tests\Support;
 use Poka\Engine\Band\Band;
 use Poka\Engine\Band\Person;
 use Poka\Engine\Geometry\Cell;
+use Poka\Engine\Order\Nrav;
+use Poka\Engine\Order\Order;
+use Poka\Engine\Order\PlanCursor;
 use Poka\Engine\World\Capital;
 use Poka\Engine\World\DangerKind;
 use Poka\Engine\World\ForestStock;
@@ -73,6 +76,12 @@ final class Scenario
     }
 
     /** Дружина, где у каждого своё здоровье; людей зовут А, Б, В… */
+    /** Дружина с пустым наказом и этим нравом. */
+    public static function nrav(Band $band, Nrav $nrav): void
+    {
+        $band->follow(new PlanCursor(new Order($nrav, []), 0, $band->pos()));
+    }
+
     public static function band(Cell $at, float ...$healths): Band
     {
         return self::numberedBand(0, $at, ...$healths);

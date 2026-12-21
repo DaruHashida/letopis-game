@@ -17,8 +17,6 @@ use Poka\Engine\Decision\Intent\TollKind;
 use Poka\Engine\Engine\Balance;
 use Poka\Engine\Geometry\Cell;
 use Poka\Engine\Order\Nrav;
-use Poka\Engine\Order\Order;
-use Poka\Engine\Order\PlanCursor;
 use Poka\Engine\Rules\Movement\FleeCell;
 use Poka\Engine\Rules\Nrav\NravBehaviours;
 use Poka\Engine\Rules\Nrav\Response;
@@ -97,7 +95,7 @@ final class NravTest extends TestCase
         $world = Scenario::world(['FFFFF', 'FFFFF', 'FFFFF', 'FFFFF', 'FFFFF']);
         $band = Arena::band(0, new Cell(2, 2), $ours);
         Arena::knowAll($band, $world);
-        $band->follow(new PlanCursor(new Order($nrav, []), 0, $band->pos()));
+        Scenario::nrav($band, $nrav);
         $other = Arena::band(1, new Cell(3, 2), $theirs);
         if (null !== $beatenAgo) {
             $band->memory()->rememberDefeat(1, 500 - $beatenAgo);

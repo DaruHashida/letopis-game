@@ -129,7 +129,7 @@ final class VoevodaTest extends TestCase
     {
         [$world, $band] = $this->band(new Cell(0, 0), 100);
         $band->getStuck(19);
-        $band->follow(new \Poka\Engine\Order\PlanCursor(new \Poka\Engine\Order\Order(Nrav::Quiet, []), 0, $band->pos()));
+        Scenario::nrav($band, Nrav::Quiet);
         $strong = Scenario::numberedBand(1, new Cell(1, 0), 100, 100, 100);
         $game = Arena::game($world, [$band, $strong]);
         for ($tick = 1; $tick < 19; ++$tick) {

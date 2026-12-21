@@ -22,7 +22,6 @@ final class Band
     private Cell $pos;
     private ?Cell $prev = null;
     private ?Transit $transit = null;
-    private Gait $gait = Gait::Normal;
     private Nrav $nrav = Nrav::Quiet;
     private ?PlanCursor $plan = null;
     private Activity $activity = Activity::Standing;
@@ -209,19 +208,15 @@ final class Band
         $this->transit = null;
     }
 
+    /** Ход задаёт нрав из наказа; до первого наказа — обычный. */
     public function gait(): Gait
     {
-        return $this->gait;
-    }
-
-    public function changeGait(Gait $gait): void
-    {
-        $this->gait = $gait;
+        return null === $this->plan ? Gait::Normal : $this->nrav->gait();
     }
 
     public function isStealthy(): bool
     {
-        return Gait::Stealth === $this->gait;
+        return Gait::Stealth === $this->gait();
     }
 
     public function nrav(): Nrav
@@ -234,7 +229,6 @@ final class Band
     {
         $this->plan = $plan;
         $this->nrav = $plan->order->nrav;
-        $this->gait = $this->nrav->gait();
     }
 
     public function plan(): ?PlanCursor

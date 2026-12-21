@@ -21,8 +21,6 @@ use Poka\Engine\Event\Type\BattleFought;
 use Poka\Engine\Event\Type\TollPaid;
 use Poka\Engine\Geometry\Cell;
 use Poka\Engine\Order\Nrav;
-use Poka\Engine\Order\Order;
-use Poka\Engine\Order\PlanCursor;
 use Poka\Engine\Random\RandomSource;
 use Poka\Engine\Rules\Capital\Siege;
 use Poka\Engine\Rules\Conflict\Battle;
@@ -122,7 +120,7 @@ final class ConflictTest extends TestCase
     public function testFirmRefusesDuty(): void
     {
         $bands = [Arena::band(0, new Cell(1, 1), 3.0), Arena::band(1, new Cell(1, 2), 2.0)];
-        self::nrav($bands[1], Nrav::Firm);
+        Scenario::nrav($bands[1], Nrav::Firm);
         $ctx = $this->context($bands, arrived: [1]);
         $ctx->decide(0, new DemandIntent(1, TollKind::Duty));
         $this->encounters(new ScriptedRandom(...array_fill(0, 6, 0.0)))->resolve($ctx);
@@ -135,7 +133,7 @@ final class ConflictTest extends TestCase
     {
         // Трое против троих: шанс уйти 0,7 и 0,15 за скрытный ход.
         $bands = [Arena::band(0, new Cell(1, 1), 3.0), Scenario::numberedBand(1, new Cell(1, 2), 70, 70, 60)];
-        self::nrav($bands[1], Nrav::Quiet);
+        Scenario::nrav($bands[1], Nrav::Quiet);
         $bands[1]->changeFurs(10);
         $bands[1]->changeSilver(20);
         $ctx = $this->context($bands, arrived: [1]);
@@ -152,7 +150,7 @@ final class ConflictTest extends TestCase
     {
         // Трое против троих: шанс уйти 0,7 и 0,15 за скрытный ход.
         $bands = [Arena::band(0, new Cell(1, 1), 3.0), Scenario::numberedBand(1, new Cell(1, 2), 70, 70, 60)];
-        self::nrav($bands[1], Nrav::Quiet);
+        Scenario::nrav($bands[1], Nrav::Quiet);
         $ctx = $this->context($bands, arrived: [1]);
         $ctx->decide(0, new DemandIntent(1, TollKind::Duty));
         $this->encounters(new ScriptedRandom(0.84))->resolve($ctx);
@@ -165,7 +163,7 @@ final class ConflictTest extends TestCase
     public function testOwnFlightIsTheAnswer(): void
     {
         $bands = [Arena::band(0, new Cell(1, 1), 3.0), Arena::band(1, new Cell(1, 1), 3.0)];
-        self::nrav($bands[1], Nrav::Firm);
+        Scenario::nrav($bands[1], Nrav::Firm);
         $ctx = $this->context($bands);
         $ctx->decide(0, new AttackIntent(1, AttackMode::Plain));
         $ctx->decide(1, new MoveIntent([new Cell(1, 0)], \Poka\Engine\Band\Activity::Fleeing, true));
@@ -178,7 +176,7 @@ final class ConflictTest extends TestCase
     public function testMzda(): void
     {
         $bands = [Arena::band(0, new Cell(1, 1), 4.0), Arena::band(1, new Cell(1, 1), 2.8)];
-        self::nrav($bands[1], Nrav::Bold);
+        Scenario::nrav($bands[1], Nrav::Bold);
         $bands[1]->changeFurs(10);
         $bands[1]->changeSilver(60);
         $ctx = $this->context($bands);
@@ -253,11 +251,6 @@ final class ConflictTest extends TestCase
         $balance = new Balance(mapSize: 5);
 
         return new Battle($balance, $this->world, $random, new Siege($balance, $this->world), new Loot($balance), new Wipe($balance, $this->world->capital(), $this->events), $this->events);
-    }
-
-    private static function nrav(Band $band, Nrav $nrav): void
-    {
-        $band->follow(new PlanCursor(new Order($nrav, []), 0, $band->pos()));
     }
 
     /** @return list<BattleFought> */

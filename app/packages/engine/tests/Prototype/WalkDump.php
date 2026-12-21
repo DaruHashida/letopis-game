@@ -12,7 +12,7 @@ use Poka\Engine\Event\EventType;
 use Poka\Engine\Event\GameEvent;
 use Poka\Engine\Geometry\Cell;
 use Poka\Engine\Geometry\Side;
-use Poka\Engine\Order\Gait;
+use Poka\Engine\Order\Nrav;
 use Poka\Engine\Rules\Capital\Discovery;
 use Poka\Engine\Rules\Economy\Healing;
 use Poka\Engine\Rules\Hazard\Dangers;
@@ -23,6 +23,7 @@ use Poka\Engine\Rules\Life\Wipe;
 use Poka\Engine\Rules\Movement\Arrivals;
 use Poka\Engine\Rules\Movement\Explorer;
 use Poka\Engine\Rules\Movement\Pathfinder;
+use Poka\Engine\Tests\Support\Scenario;
 use Poka\Engine\World\Terrain;
 
 /**
@@ -62,7 +63,7 @@ final class WalkDump
         $this->pathfinder = new Pathfinder($season->balance);
         $this->explorer = new Explorer($season->balance, $this->pathfinder);
         foreach ($season->bands as $band) {
-            $band->changeGait(1 === $band->id() % 2 ? Gait::Stealth : Gait::Normal);
+            Scenario::nrav($band, 1 === $band->id() % 2 ? Nrav::Quiet : Nrav::Firm);
         }
     }
 

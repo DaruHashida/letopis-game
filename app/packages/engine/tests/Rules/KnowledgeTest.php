@@ -13,6 +13,7 @@ use Poka\Engine\Band\Transit;
 use Poka\Engine\Engine\Balance;
 use Poka\Engine\Geometry\Cell;
 use Poka\Engine\Order\Gait;
+use Poka\Engine\Order\Nrav;
 use Poka\Engine\Random\SeededRandom;
 use Poka\Engine\Rules\Economy\Market;
 use Poka\Engine\Rules\Knowledge\Reveal;
@@ -92,7 +93,7 @@ final class KnowledgeTest extends TestCase
         $ambush->hide();
         self::assertFalse($smoke($ambush));
         $quiet = $camp();
-        $quiet->changeGait(Gait::Stealth);
+        Scenario::nrav($quiet, Nrav::Quiet);
         self::assertFalse($smoke($quiet));
     }
 
@@ -172,7 +173,7 @@ final class KnowledgeTest extends TestCase
     #[TestDox('Скрытно вошедшего замечают с шансом 0,5; кто уже стоит — виден')]
     public function testStealth(): void
     {
-        $quiet = static fn (Band $band) => $band->changeGait(Gait::Stealth);
+        $quiet = static fn (Band $band) => Scenario::nrav($band, Nrav::Quiet);
         $cells = [new Cell(1, 1), new Cell(1, 2)];
 
         self::assertSame([0 => [1], 1 => [0]], self::look($cells, $quiet, [1], new ScriptedRandom(0.5)));
