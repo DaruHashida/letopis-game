@@ -104,6 +104,21 @@ final readonly class BotKit
         return [...$first, new OrderStep(StepTarget::place($forest), Action::Hunt, Deadline::Morning)];
     }
 
+    /** Расспросить стариков ближней нерасспрошенной деревни, если на расспросы есть серебро сверх жалованья. */
+    public function ask(BandView $me): ?OrderStep
+    {
+        $balance = $me->balance();
+        $unasked = array_values(array_filter(
+            $this->villages($me),
+            static fn (Cell $village): bool => !$me->heardWords($village) && $village->manh($me->pos()) <= self::ASK_RADIUS,
+        ));
+        $nearest = $this->nearest($me, $unasked);
+
+        return null !== $nearest && $me->silver() >= $balance->askCost + $me->size() * $balance->upkeep
+            ? new OrderStep(StepTarget::place($nearest), Action::Ask)
+            : null;
+    }
+
     /**
      * Поиск столицы: расспросить в ближней деревне, потом — туда, куда сходятся слова стариков, или по дороге.
      *
@@ -111,16 +126,8 @@ final readonly class BotKit
      */
     public function seek(BandView $me, RandomSource $rng): array
     {
-        $balance = $me->balance();
-        $steps = [];
-        $unasked = array_values(array_filter(
-            $this->villages($me),
-            static fn (Cell $village): bool => !$me->heardWords($village) && $village->manh($me->pos()) <= self::ASK_RADIUS,
-        ));
-        $nearest = $this->nearest($me, $unasked);
-        if (null !== $nearest && $me->silver() >= $balance->askCost + $me->size() * $balance->upkeep) {
-            $steps[] = new OrderStep(StepTarget::place($nearest), Action::Ask);
-        }
+        $ask = $this->ask($me);
+        $steps = null === $ask ? [] : [$ask];
         $guess = $this->estimate($me);
         if (null !== $guess) {
             $steps[] = new OrderStep(StepTarget::side(Side::between($me->pos(), $guess)), Action::Explore, Deadline::Evening);

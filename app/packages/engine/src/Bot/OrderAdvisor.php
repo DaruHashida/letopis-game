@@ -14,8 +14,8 @@ use Poka\Engine\Random\RandomSource;
 use Poka\Engine\World\Terrain;
 
 /**
- * Замыслы на вечер (правило 24): готовые наказы под положение дружины — из того, что она знает.
- * Шаги собирает тот же код, что у ботов (правило 23), так что баланс замыслов проверен прогонами.
+ * Замыслы на вечер (правило 24): дела под положение дружины — из того, что она знает. Каждый замысел — один шаг наказа,
+ * князь собирает из них наказ до трёх шагов. Места и сроки выбирает тот же код, что у ботов (правило 23).
  */
 final readonly class OrderAdvisor
 {
@@ -26,9 +26,6 @@ final readonly class OrderAdvisor
     private const BADLY_WOUNDED = 50.0;
     private const SIEGE_PEOPLE = 4;
     private const HIRE_AT_ONCE = 3;
-    private const HOUSEHOLD_HIRE = 2;
-    private const PUBLICAN_HIRE = 2;
-    private const RAIDER_HIRE = 1;
     /** Насколько близко к цели шага чужие и гиблые места — это риск. */
     private const NEAR = 2;
     /** Цена падает ниже 0,7 основы, когда продано больше 0,3 насыщения торга (правило 09). */
@@ -48,13 +45,14 @@ final readonly class OrderAdvisor
     {
         $seen = array_values(array_filter($seen, static fn (Sighting $s): bool => $s->bandId !== $me->id() && $tick - $s->tick <= $me->balance()->ticksPerDay));
         $ideas = array_values(array_filter([
-            $this->trade($me, $info, $seen, $rng),
-            $this->seek($me, $seen, $rng),
+            $this->hunt($me, $seen),
+            $this->sell($me, $info, $seen),
+            ...$this->search($me, $seen, $rng),
             $this->marketPost($me, $info, $seen),
             $this->roadAmbush($me, $seen),
             $this->capitalPost($me, $info),
             $this->siege($me, $info),
-            $this->take($me, $info, $seen, $rng),
+            $this->take($me, $info, $seen),
             $this->hold($me, $info, $seen),
             $this->hire($me),
             $this->rest($me, $info, $seen),
@@ -95,68 +93,110 @@ final readonly class OrderAdvisor
     }
 
     /**
-     * Промысел и торг (хозяйственник): известен невыбитый лес и село, где берут меха.
+     * Промысел (хозяйственник): известен невыбитый лес.
      *
      * @param list<Sighting> $seen
      */
-    private function trade(BandView $me, PublicInfo $info, array $seen, RandomSource $rng): ?PlanIdea
+    private function hunt(BandView $me, array $seen): ?PlanIdea
     {
         $forest = $this->kit->nearest($me, $this->kit->forests($me));
-        $village = $this->kit->bestVillage($me);
-        if (null === $forest || null === $village) {
+        if (null === $forest) {
             return null;
         }
+        $step = new OrderStep(StepTarget::place($forest), Action::Hunt);
+        [$risk, $place, $band] = $this->trouble($me, $seen, $step) ?? [$this->money($me, 0.0) ?? Risk::Small, null, null];
+
+        return new PlanIdea(IdeaKind::Hunt, [$step], $this->furs($me), $risk, $place, $band);
+    }
+
+    /**
+     * Продать меха (хозяйственник): известно село, где берут меха.
+     *
+     * @param list<Sighting> $seen
+     */
+    private function sell(BandView $me, PublicInfo $info, array $seen): ?PlanIdea
+    {
+        $village = $this->kit->bestVillage($me);
+        if (null === $village) {
+            return null;
+        }
+        $step = new OrderStep(StepTarget::place($village), Action::Sell);
+        $cheap = ($info->soldYesterday[$village->key()] ?? 0.0) > self::CHEAP_SHARE * $me->balance()->priceSaturation;
+        [$risk, $place, $band] = $cheap ? [Risk::Cheap, $village, null] : ($this->trouble($me, $seen, $step) ?? [Risk::Small, null, null]);
+
+        return new PlanIdea(IdeaKind::Sell, [$step], $this->furs($me), $risk, $place, $band);
+    }
+
+    /** Сколько дадут за полные мешки в лучшем селе: на одного, на двоих или казна наполнится. */
+    private function furs(BandView $me): Gain
+    {
         $balance = $me->balance();
-        $price = $balance->furPrice * ($me->isMarket($village) ? 1 : $balance->villagePriceShare);
+        $village = $this->kit->bestVillage($me);
+        $price = $balance->furPrice * (null !== $village && $me->isMarket($village) ? 1 : $balance->villagePriceShare);
         $income = $me->capacity() * $price;
-        $gain = match (true) {
+
+        return match (true) {
             $income >= 3 * $balance->hireCost => Gain::Treasury,
             $income >= 2 * $balance->hireCost => Gain::HireTwo,
             default => Gain::HireOne,
         };
-        $steps = $this->kit->economy($me, $rng, count: self::HOUSEHOLD_HIRE);
-        $danger = $this->danger($me, $steps);
-        $others = $this->stronger($me, $seen, $steps);
-        [$risk, $place, $band] = match (true) {
-            null !== $danger => [Risk::Danger, $danger, null],
-            ($info->soldYesterday[$village->key()] ?? 0.0) > self::CHEAP_SHARE * $balance->priceSaturation => [Risk::Cheap, $village, null],
-            null !== $others => [Risk::Others, null, $others],
-            $me->health() < self::BADLY_WOUNDED => [Risk::Wounded, null, null],
-            default => [$this->money($me, 0.0) ?? Risk::Small, null, null],
-        };
-
-        return new PlanIdea(IdeaKind::Trade, $steps, $gain, $risk, $place, $band);
     }
 
     /**
-     * Искать столицу (первопроходец): столица не найдена, а дружина слышала слова стариков или видела старую дорогу.
+     * Пока столица не найдена (первопроходец): расспросить стариков ближней деревни и искать столицу —
+     * туда, куда сходятся их слова, или по старой дороге. Искать — только со словами или по дороге.
      *
      * @param list<Sighting> $seen
+     *
+     * @return array{?PlanIdea, ?PlanIdea}
      */
-    private function seek(BandView $me, array $seen, RandomSource $rng): ?PlanIdea
+    private function search(BandView $me, array $seen, RandomSource $rng): array
     {
-        $words = $me->words();
-        if (null !== $me->capital() || ([] === $words && !$me->knowsRoad())) {
-            return null;
+        if (null !== $me->capital()) {
+            return [null, null];
         }
-        $steps = $this->kit->seek($me, $rng);
-        $danger = $this->danger($me, $steps);
-        $others = $this->stronger($me, $seen, $steps);
-        [$risk, $place, $band] = match (true) {
+        $ask = $this->kit->ask($me);
+        $words = $me->words();
+        $seek = null;
+        if ([] !== $words || $me->knowsRoad()) {
+            $steps = $this->kit->seek($me, $rng);
+            $go = $steps[\count($steps) - 1];
+            // Слова стариков ближней деревни — их и скажет воевода; без слов — «по старой дороге».
+            $heard = null;
+            foreach ($words as [$village]) {
+                if (null === $heard || $village->manh($me->pos()) < $heard->manh($me->pos())) {
+                    $heard = $village;
+                }
+            }
+            [$risk, $place, $band] = $this->trouble($me, $seen, $go) ?? [Risk::Rivals, null, null];
+            $seek = new PlanIdea(IdeaKind::SeekCapital, [$go], Gain::Capital, $risk, $place, $band, $heard);
+        }
+        if (null !== $ask) {
+            [$risk, $place, $band] = $this->trouble($me, $seen, $ask) ?? [$this->money($me, $me->balance()->askCost) ?? Risk::Small, null, null];
+            $ask = new PlanIdea(IdeaKind::Ask, [$ask], Gain::Words, $risk, $place, $band);
+        }
+
+        return [$ask, $seek];
+    }
+
+    /**
+     * Беда у цели шага, сильные чужие рядом, тяжёлые раны — что из этого есть, по важности.
+     *
+     * @param list<Sighting> $seen
+     *
+     * @return array{Risk, ?Cell, ?int}|null
+     */
+    private function trouble(BandView $me, array $seen, OrderStep $step): ?array
+    {
+        $danger = $this->danger($me, [$step]);
+        $others = $this->stronger($me, $seen, [$step]);
+
+        return match (true) {
             null !== $danger => [Risk::Danger, $danger, null],
             null !== $others => [Risk::Others, null, $others],
-            default => [Risk::Rivals, null, null],
+            $me->health() < self::BADLY_WOUNDED => [Risk::Wounded, null, null],
+            default => null,
         };
-
-        // Слова стариков ближней деревни — их и скажет воевода; без слов — «по старой дороге».
-        $heard = null;
-        foreach ($words as [$village]) {
-            if (null === $heard || $village->manh($me->pos()) < $heard->manh($me->pos())) {
-                $heard = $village;
-            }
-        }
-
-        return new PlanIdea(IdeaKind::SeekCapital, $steps, Gain::Capital, $risk, $place, $band, $heard);
     }
 
     /**
@@ -174,7 +214,7 @@ final readonly class OrderAdvisor
         if (null === $spot) {
             return null;
         }
-        $steps = $this->kit->post($me, $spot, Action::TollPost, self::PUBLICAN_HIRE);
+        $steps = [new OrderStep(StepTarget::place($spot), Action::TollPost, Deadline::Evening)];
         $others = $this->stronger($me, $seen, $steps);
 
         return new PlanIdea(IdeaKind::MarketPost, $steps, Gain::Treasury, null === $others ? Risk::Small : Risk::Others, band: $others);
@@ -211,7 +251,7 @@ final readonly class OrderAdvisor
             default => Risk::Even,
         };
 
-        return new PlanIdea(IdeaKind::RoadAmbush, $this->kit->post($me, $spot, Action::Ambush, self::RAIDER_HIRE), Gain::Glory, $risk, band: $prey->bandId);
+        return new PlanIdea(IdeaKind::RoadAmbush, [new OrderStep(StepTarget::place($spot), Action::Ambush, Deadline::Evening)], Gain::Glory, $risk, band: $prey->bandId);
     }
 
     /** Пост на дороге к столице (мытарь): столицу держит другой, и известна старая дорога к ней. */
@@ -238,7 +278,7 @@ final readonly class OrderAdvisor
      *
      * @param list<Sighting> $seen
      */
-    private function take(BandView $me, PublicInfo $info, array $seen, RandomSource $rng): ?PlanIdea
+    private function take(BandView $me, PublicInfo $info, array $seen): ?PlanIdea
     {
         $capital = $me->capital();
         if (null === $capital || $this->kit->holds($me, $info)) {
@@ -248,7 +288,7 @@ final readonly class OrderAdvisor
         if (null !== $info->holderId && null !== $walls && $me->strength() < $me->balance()->stormRatio * $walls->need) {
             return null;
         }
-        $steps = $this->kit->take($me, $rng);
+        $steps = [new OrderStep(StepTarget::capital(), Action::Take)];
         if (null !== $info->holderId) {
             return new PlanIdea(IdeaKind::Take, $steps, Gain::GloryBig, Risk::Walls, band: $info->holderId);
         }

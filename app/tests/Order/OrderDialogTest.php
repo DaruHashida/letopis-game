@@ -18,6 +18,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use Poka\Engine\Engine\Game;
+use Poka\Engine\Order\Action;
+use Poka\Engine\Order\OrderStep;
 use Poka\Engine\Snapshot\SnapshotSerializer;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Clock\ClockInterface;
@@ -66,7 +68,7 @@ final class OrderDialogTest extends KernelTestCase
     {
         $this->at(self::EVENING);
         $cards = $this->lastOutbox();
-        self::assertStringStartsWith('Воевода принёс замыслы на завтра.', $cards['text']);
+        self::assertStringStartsWith('Воевода принёс замыслы на завтра — дела на день.', $cards['text']);
         self::assertDoesNotMatchRegularExpression('/\d/', (string) preg_replace('/^\d+\. /m', '', $cards['text']), 'в карточках нет чисел, кроме их номеров');
 
         $this->press($this->button($cards['keyboard'], 0, 0));
@@ -80,6 +82,24 @@ final class OrderDialogTest extends KernelTestCase
         $this->at(4 * self::DAY + 2 * self::SECONDS_PER_TICK);
         $band = $this->game()->band($this->number());
         self::assertEquals(OrderCodec::decode($order->steps()), $band->plan()?->order?->steps);
+    }
+
+    #[TestDox('Замыслы складываются в наказ по порядку: каждый — шаг; «Убрать последний» снимает шаг')]
+    public function testIdeasMakeSteps(): void
+    {
+        $this->at(self::EVENING);
+        $this->dialog->open($this->player);
+        $this->press($this->find('1. Промысел'));
+        $this->press($this->find('+ Взять столицу'));
+        $this->press($this->find('+ Промысел'));
+        $labels = array_column(array_merge(...($this->lastKeyboard() ?? self::fail('Нет кнопок.'))->rows), 0);
+        self::assertSame([], preg_grep('/^\+ /', $labels), 'после трёх шагов добавлять нечего');
+        $this->press($this->find('Убрать последний'));
+        $this->press($this->find('Лихо'));
+
+        $order = $this->em->getRepository(BandOrder::class)->findOneBy([]) ?? self::fail('Наказа нет.');
+        self::assertSame(['замысел', 'лихо'], [$order->source(), $order->nrav()]);
+        self::assertSame([Action::Hunt, Action::Take], array_map(static fn (OrderStep $step): Action => $step->action, OrderCodec::decode($order->steps())));
     }
 
     #[TestDox('Свой наказ по шагам: место, действие, срок, отправить')]

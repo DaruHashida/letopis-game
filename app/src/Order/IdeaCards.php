@@ -24,7 +24,9 @@ use Poka\Engine\World\OldTimersWords;
 final readonly class IdeaCards
 {
     public const TITLES = [
-        'торг' => 'Промысел и торг',
+        'промысел' => 'Промысел',
+        'продать' => 'Продать меха',
+        'расспросить' => 'Расспросить стариков',
         'поиск' => 'Искать столицу',
         'застава' => 'Застава у торга',
         'засада' => 'Засада на дороге',
@@ -43,6 +45,7 @@ final readonly class IdeaCards
         'слава будет' => 'слава будет',
         'слава большая' => 'слава большая, к концу похода дороже',
         'столица' => 'можем найти столицу первыми',
+        'старики скажут' => 'старики скажут, в какой стороне столица и далеко ли',
         'будет кем воевать' => 'будет кем воевать',
         'раненые встанут на ноги' => 'раненые встанут на ноги',
     ];
@@ -99,7 +102,7 @@ final readonly class IdeaCards
             return 'Замыслов на завтра у воеводы нет. Можно идти как вчера или отдать свой наказ.';
         }
 
-        return "Воевода принёс замыслы на завтра. Лучшего не называет: у каждого своя выгода и свой риск.\n\n".implode("\n\n", $cards);
+        return "Воевода принёс замыслы на завтра — дела на день. Выбери до трёх по порядку, потом нрав. Лучшего воевода не называет: у каждого своя выгода и свой риск.\n\n".implode("\n\n", $cards);
     }
 
     private function what(PlanIdea $idea): string
@@ -108,7 +111,7 @@ final readonly class IdeaCards
             return 'встанем лагерем, раненых перевяжем';
         }
 
-        return implode(', потом ', array_map(fn (OrderStep $step): string => OrderWords::step($this->places, $this->me->id(), $this->tick, $step), $idea->steps));
+        return implode(', ', array_map(fn (OrderStep $step): string => OrderWords::step($this->places, $this->me->id(), $this->tick, $step), $idea->steps));
     }
 
     private function gain(PlanIdea $idea): string

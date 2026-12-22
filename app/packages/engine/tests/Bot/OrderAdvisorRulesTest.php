@@ -49,18 +49,17 @@ final class OrderAdvisorRulesTest extends TestCase
     }
 
     #[DataProvider('tradeGains')]
-    #[TestDox('Промысел и торг: выгода по тому, на сколько унесём мехов — $_dataName')]
+    #[TestDox('Промысел и продажа: выгода по тому, на сколько унесём мехов — $_dataName')]
     public function testTradeGain(int $people, Gain $gain): void
     {
-        self::assertSame($gain, self::find(IdeaKind::Trade, self::band(people: $people))->gain);
+        self::assertSame($gain, self::find(IdeaKind::Hunt, self::band(people: $people))->gain);
+        self::assertSame($gain, self::find(IdeaKind::Sell, self::band(people: $people))->gain);
     }
 
     /** @return iterable<string, array{float, float, float, Risk}> */
     public static function tradeRisks(): iterable
     {
         yield 'всего вдоволь — риск малый' => [100, 1000, 0, Risk::Small];
-        yield 'торг вчера завалили мехом — цену сбили' => [100, 1000, 37, Risk::Cheap];
-        yield 'продали немного — цена держится' => [100, 1000, 36, Risk::Small];
         yield 'изранены — слабые не дойдут' => [49, 1000, 0, Risk::Wounded];
         yield 'ранены не тяжко' => [50, 1000, 0, Risk::Small];
         yield 'серебра меньше жалованья — платить нечем' => [100, 14, 0, Risk::NoPay];
@@ -69,31 +68,38 @@ final class OrderAdvisorRulesTest extends TestCase
     }
 
     #[DataProvider('tradeRisks')]
-    #[TestDox('Промысел и торг: риск — $_dataName')]
-    public function testTradeRisk(float $health, float $silver, float $sold, Risk $risk): void
+    #[TestDox('Промысел: риск — $_dataName')]
+    public function testHuntRisk(float $health, float $silver, float $sold, Risk $risk): void
     {
-        $idea = self::find(IdeaKind::Trade, self::band(health: $health, silver: $silver), new PublicInfo(null, false, [self::VILLAGE => $sold]));
-
-        self::assertSame($risk, $idea->risk);
-        self::assertEquals(Risk::Cheap === $risk ? new Cell(2, 2) : null, $idea->place);
+        self::assertSame($risk, self::find(IdeaKind::Hunt, self::band(health: $health, silver: $silver), new PublicInfo(null, false, [self::VILLAGE => $sold]))->risk);
     }
 
-    #[TestDox('Промысел и торг: известная беда у цели шага — сама примета; в двух шагах — не беда')]
+    #[TestDox('Продать меха: торг вчера завалили мехом — цену сбили; продали немного — цена держится')]
+    public function testSellCheap(): void
+    {
+        $cheap = self::find(IdeaKind::Sell, self::band(), new PublicInfo(null, false, [self::VILLAGE => 37]));
+
+        self::assertSame([Risk::Cheap, '2,2', [Action::Sell]], [$cheap->risk, $cheap->place?->x.','.$cheap->place?->y, array_map(static fn (OrderStep $step): Action => $step->action, $cheap->steps)]);
+        self::assertSame(Risk::Small, self::find(IdeaKind::Sell, self::band(), new PublicInfo(null, false, [self::VILLAGE => 36]))->risk);
+        self::assertSame(Risk::Small, self::find(IdeaKind::Sell, self::band(silver: 0))->risk);
+    }
+
+    #[TestDox('Продать меха: известная беда у села — сама примета; в двух шагах — не беда')]
     public function testTradeDanger(): void
     {
-        $near = self::find(IdeaKind::Trade, self::band(danger: new Cell(3, 3)));
-        $far = self::find(IdeaKind::Trade, self::band(danger: new Cell(4, 4)));
+        $near = self::find(IdeaKind::Sell, self::band(danger: new Cell(3, 3)));
+        $far = self::find(IdeaKind::Sell, self::band(danger: new Cell(4, 4)));
 
         self::assertSame([Risk::Danger, '3,3'], [$near->risk, $near->place?->x.','.$near->place?->y]);
         self::assertSame(Risk::Small, $far->risk);
     }
 
-    #[TestDox('Промысел и торг: сильные чужие у села — «рядом ходят люди такого-то»; слабые — не риск')]
+    #[TestDox('Продать меха: сильные чужие у села — «рядом ходят люди такого-то»; слабые — не риск')]
     public function testTradeOthers(): void
     {
-        $strong = self::find(IdeaKind::Trade, self::band(), seen: [new Sighting(self::TICK, 3, new Cell(2, 4), 5, true)]);
-        $weak = self::find(IdeaKind::Trade, self::band(), seen: [new Sighting(self::TICK, 3, new Cell(2, 4), 1, false)]);
-        $far = self::find(IdeaKind::Trade, self::band(), seen: [new Sighting(self::TICK, 3, new Cell(2, 5), 5, true)]);
+        $strong = self::find(IdeaKind::Sell, self::band(), seen: [new Sighting(self::TICK, 3, new Cell(2, 4), 5, true)]);
+        $weak = self::find(IdeaKind::Sell, self::band(), seen: [new Sighting(self::TICK, 3, new Cell(2, 4), 1, false)]);
+        $far = self::find(IdeaKind::Sell, self::band(), seen: [new Sighting(self::TICK, 3, new Cell(2, 5), 5, true)]);
 
         self::assertSame([Risk::Others, 3], [$strong->risk, $strong->band]);
         self::assertSame(Risk::Small, $weak->risk);
@@ -106,8 +112,8 @@ final class OrderAdvisorRulesTest extends TestCase
         $band = self::band();
         $seen = [new Sighting(self::TICK, $band->id(), new Cell(2, 3), 5, true), new Sighting(self::TICK - 145, 3, new Cell(2, 3), 5, true)];
 
-        self::assertSame(Risk::Small, self::find(IdeaKind::Trade, $band, seen: $seen)->risk);
-        self::assertSame(Risk::Others, self::find(IdeaKind::Trade, $band, seen: [new Sighting(self::TICK - 144, 3, new Cell(2, 3), 5, true)])->risk);
+        self::assertSame(Risk::Small, self::find(IdeaKind::Sell, $band, seen: $seen)->risk);
+        self::assertSame(Risk::Others, self::find(IdeaKind::Sell, $band, seen: [new Sighting(self::TICK - 144, 3, new Cell(2, 3), 5, true)])->risk);
     }
 
     #[TestDox('Искать столицу: со словами стариков — их повторит воевода; только по дороге — без слов; ни того ни другого — замысла нет')]
@@ -121,6 +127,19 @@ final class OrderAdvisorRulesTest extends TestCase
         self::assertNull(self::find(IdeaKind::SeekCapital, self::band(capital: false))->heard);
         self::assertNull(self::maybe(IdeaKind::SeekCapital, self::band(capital: false, map: ['FWFFFFF', 'FFFFFFF', 'FFVFFFF', 'FFFFFFF', 'FFFFCFF', 'FFFFFFF', 'FFFFFFF'])));
         self::assertNull(self::maybe(IdeaKind::SeekCapital, self::band()));
+    }
+
+    #[TestDox('Расспросить стариков: столица не найдена, деревню не расспрашивали; расспросили или столица известна — замысла нет')]
+    public function testAsk(): void
+    {
+        $idea = self::find(IdeaKind::Ask, self::band(capital: false));
+        self::assertSame([Gain::Words, Risk::Small], [$idea->gain, $idea->risk]);
+        self::assertEquals([new OrderStep(StepTarget::place(new Cell(2, 2)), Action::Ask)], $idea->steps);
+
+        $asked = self::band(capital: false);
+        $asked->knowledge()->hearWords(new Cell(2, 2));
+        self::assertNull(self::maybe(IdeaKind::Ask, $asked));
+        self::assertNull(self::maybe(IdeaKind::Ask, self::band()));
     }
 
     #[TestDox('Застава у торга — только если на торгу вчера продавали')]
@@ -240,8 +259,9 @@ final class OrderAdvisorRulesTest extends TestCase
     {
         self::assertNull(self::maybe(IdeaKind::Rest, self::band(health: 80)));
         self::assertSame([Gain::Health, Risk::Small, []], [self::find(IdeaKind::Rest, self::band(health: 79))->gain, self::find(IdeaKind::Rest, self::band(health: 79))->risk, self::find(IdeaKind::Rest, self::band(health: 79))->steps]);
-        self::assertSame(Risk::Others, self::find(IdeaKind::Rest, self::band(health: 79), seen: [new Sighting(self::TICK, 3, new Cell(2, 2), 5, true)])->risk);
-        self::assertSame(Risk::Small, self::find(IdeaKind::Rest, self::band(health: 79), seen: [new Sighting(self::TICK, 3, new Cell(5, 0), 5, true)])->risk);
+        self::assertSame(Risk::Others, self::find(IdeaKind::Rest, self::band(health: 79), seen: [new Sighting(self::TICK, 3, new Cell(1, 1), 5, true)])->risk);
+        // Встречи — подальше от дороги: с засадой замыслов стало бы шесть, и отдых, второй про людей после найма, выпал бы.
+        self::assertSame(Risk::Small, self::find(IdeaKind::Rest, self::band(health: 79), seen: [new Sighting(self::TICK, 3, new Cell(0, 4), 5, true)])->risk);
     }
 
     #[TestDox('Пять и меньше — все, по таблице')]
@@ -249,7 +269,7 @@ final class OrderAdvisorRulesTest extends TestCase
     {
         $kinds = array_map(static fn (PlanIdea $idea): IdeaKind => $idea->kind, self::advise(self::band(health: 79, silver: 1000)));
 
-        self::assertSame([IdeaKind::Trade, IdeaKind::Take, IdeaKind::Hire, IdeaKind::Rest], $kinds);
+        self::assertSame([IdeaKind::Hunt, IdeaKind::Sell, IdeaKind::Take, IdeaKind::Hire, IdeaKind::Rest], $kinds);
     }
 
     /** @param list<string> $map */

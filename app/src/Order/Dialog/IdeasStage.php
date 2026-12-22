@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Order\Dialog;
 
-/** Замыслы, что воевода принёс вечером, и выход к своему наказу. */
+/** Замыслы, что воевода принёс вечером, и выход к своему наказу. Нажатый замысел — первый шаг нового наказа. */
 final readonly class IdeasStage implements Stage
 {
     public const NAME = 'ideas';
@@ -23,7 +23,6 @@ final readonly class IdeasStage implements Stage
     public function press(DialogContext $c, string $code): ?string
     {
         if (str_starts_with($code, 'i:') && isset($c->draft->ideas()[(int) substr($code, 2)])) {
-            $c->draft->setWip(['idea' => (int) substr($code, 2)]);
             $c->draft->setSteps($c->draft->ideas()[(int) substr($code, 2)]['steps']);
 
             return IdeaStage::NAME;

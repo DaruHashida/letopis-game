@@ -13,6 +13,7 @@ enum Gain: string
     case Glory = 'слава будет';
     case GloryBig = 'слава большая';
     case Capital = 'столица';
+    case Words = 'старики скажут';
     case People = 'будет кем воевать';
     case Health = 'раненые встанут на ноги';
 }

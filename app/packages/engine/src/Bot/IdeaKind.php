@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Poka\Engine\Bot;
 
 /**
- * Замыслы правила 24 — в порядке таблицы: в нём их и показывают, чтобы место карточки не подсказывало выбор.
+ * Замыслы правила 24 — каждый одно дело, шаг наказа. В порядке таблицы: в нём их и показывают, чтобы место карточки не подсказывало выбор.
  */
 enum IdeaKind: string
 {
-    case Trade = 'торг';
+    case Hunt = 'промысел';
+    case Sell = 'продать';
+    case Ask = 'расспросить';
     case SeekCapital = 'поиск';
     case MarketPost = 'застава';
     case RoadAmbush = 'засада';
@@ -24,8 +26,8 @@ enum IdeaKind: string
     public function profit(): string
     {
         return match ($this) {
-            self::Trade, self::MarketPost, self::CapitalPost => 'деньги',
-            self::SeekCapital => 'знание',
+            self::Hunt, self::Sell, self::MarketPost, self::CapitalPost => 'деньги',
+            self::Ask, self::SeekCapital => 'знание',
             self::RoadAmbush, self::Hold => 'слава',
             self::Siege, self::Take => 'столица',
             self::Hire, self::Rest => 'люди',
