@@ -7,7 +7,6 @@ namespace App\Chronicle;
 use Poka\Engine\Decision\Motive;
 use Poka\Engine\Geometry\Cell;
 use Poka\Engine\Order\Action;
-use Poka\Engine\Order\Deadline;
 use Poka\Engine\Order\OrderStep;
 use Poka\Engine\Order\TargetKind;
 use Poka\Engine\World\Terrain;
@@ -133,7 +132,7 @@ final class EveningReport extends ReportBuilder
             if (Action::Hunt === $step->action && TargetKind::Place === $step->target->kind && null !== $step->target->cell && isset($emptyWoods[$step->target->cell->key()])) {
                 $result = 'сделали' === $result ? 'лес оказался выбит, мешки набили в другом' : 'лес оказался выбит, промышляли в другом';
             }
-            $parts[] = ($i + 1).') '.$this->stepText($scene, $step).' — '.$result;
+            $parts[] = ($i + 1).') '.OrderWords::step($this->chronicle->places, $scene->id, $scene->to, $step).' — '.$result;
         }
         $extra = [];
         if (\in_array(Motive::SelfHeal->value, $log, true)) {
@@ -173,34 +172,5 @@ final class EveningReport extends ReportBuilder
         }
 
         return $log;
-    }
-
-    /** Шаг наказа словами: «промышлять в лесу к северу от Каменки, пока мешки не полны». */
-    private function stepText(ReportScene $scene, OrderStep $step): string
-    {
-        $target = $step->target;
-        $action = PhraseBook::ACT_WORD[$step->action->value];
-        $where = match ($target->kind) {
-            TargetKind::Side => PhraseBook::ON8[$target->side?->word() ?? ''],
-            TargetKind::Road => 'по старой дороге',
-            TargetKind::Capital => '',
-            TargetKind::Place => $this->chronicle->places->place($target->cell ?? throw new \LogicException('Место без клетки.'), $scene->id, $scene->to),
-        };
-        if (TargetKind::Capital === $target->kind) {
-            $action = match ($step->action) {
-                Action::Take => 'взять столицу',
-                Action::Siege => 'осадить столицу',
-                Action::Hold => 'держать столицу',
-                default => $action.' у столицы',
-            };
-        }
-        $tail = Deadline::UntilDone === $step->deadline
-            ? (Action::Hunt === $step->action ? 'пока мешки не полны' : '')
-            : PhraseBook::DEADLINE_WORD[$step->deadline->value];
-        if ('' === $where) {
-            return $action.('' === $tail ? '' : " {$tail}");
-        }
-
-        return "{$action} {$where}".('' === $tail ? '' : ", {$tail}");
     }
 }

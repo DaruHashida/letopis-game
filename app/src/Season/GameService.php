@@ -6,19 +6,26 @@ namespace App\Season;
 
 use App\Chronicle\Chronicle;
 use App\Chronicle\ChronicleState;
+use App\Chronicle\History;
+use App\Chronicle\OrderWords;
+use App\Chronicle\Places;
 use App\Chronicle\ReleaseText;
 use App\Entity\Band;
 use App\Entity\BandTraceRecord;
 use App\Entity\GameEventRecord;
 use App\Entity\GameState;
+use App\Entity\OutboxMessage;
 use App\Entity\Report;
 use App\Entity\Season;
 use App\Entity\SeasonStatus;
+use App\Outbox\SendTelegram;
 use Doctrine\ORM\EntityManagerInterface;
 use Poka\Engine\Engine\Game;
 use Poka\Engine\Event\GameEvent;
 use Poka\Engine\Snapshot\SnapshotSerializer;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
  * Сезон в базе: создать, довести до положенного тика. В час выпуска пишется летопись — по тому, что было к этому часу.
@@ -32,6 +39,8 @@ final readonly class GameService
         private EntityManagerInterface $em,
         private LoggerInterface $logger,
         private HistoryRepository $history,
+        private MessageBusInterface $bus,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -60,7 +69,8 @@ final readonly class GameService
      */
     public function start(int $seasonId, \DateTimeImmutable $now): Season
     {
-        return $this->em->wrapInTransaction(function () use ($seasonId, $now): Season {
+        $outbox = [];
+        $season = $this->em->wrapInTransaction(function () use ($seasonId, $now, &$outbox): Season {
             $season = $this->em->find(Season::class, $seasonId) ?? throw new \InvalidArgumentException("Нет сезона {$seasonId}.");
             $people = $this->em->getRepository(Band::class)->findBy(['season' => $season], ['id' => 'ASC']);
             $seats = SeasonSetup::seats($season->seed(), \count($people));
@@ -76,15 +86,20 @@ final readonly class GameService
             }
             $season->start($now);
             $this->em->persist(new GameState($season, $game->clock()->tick(), (new SnapshotSerializer())->toJson($game), SeasonSetup::chronicle($season->seed())->toArray()));
+            $outbox = $this->announceStart($season, $game, $people);
 
             return $season;
         });
+        $this->send($outbox);
+
+        return $season;
     }
 
     /** @return int сколько тиков прошло */
     public function advance(int $seasonId, \DateTimeImmutable $now): int
     {
-        return $this->em->wrapInTransaction(function () use ($seasonId, $now): int {
+        $outbox = [];
+        $ticks = $this->em->wrapInTransaction(function () use ($seasonId, $now, &$outbox): int {
             $season = $this->em->find(Season::class, $seasonId);
             $state = $this->em->find(GameState::class, $seasonId);
             if (null === $season || null === $state || SeasonStatus::Running !== $season->status()) {
@@ -110,7 +125,7 @@ final readonly class GameService
                     break;
                 }
                 if ($game->clock()->tick() === $stop && null !== Chronicle::releaseHour($stop)) {
-                    $this->publish($season, $game, $chronicle, $stop);
+                    array_push($outbox, ...$this->publish($season, $game, $chronicle, $stop));
                 }
             }
             if ($game->clock()->tick() === $from) {
@@ -127,6 +142,9 @@ final readonly class GameService
 
             return $game->clock()->tick() - $from;
         });
+        $this->send($outbox);
+
+        return $ticks;
     }
 
     /** @return list<int> сезоны, что отстали от часов */
@@ -158,17 +176,83 @@ final readonly class GameService
         }
     }
 
-    /** Выпуск канала и донесения дружинам в час $tick. */
-    private function publish(Season $season, Game $game, ChronicleState $state, int $tick): void
+    /**
+     * Выпуск канала и донесения дружинам в час $tick. Людям и в канал они уходят через outbox.
+     *
+     * @return list<OutboxMessage>
+     */
+    private function publish(Season $season, Game $game, ChronicleState $state, int $tick): array
     {
         $release = (new Chronicle($game, $this->history->at($game, $season->id(), $tick), $state))->release($tick);
-        $this->em->persist(new Report($season, null, $tick, self::EDITION, ReleaseText::edition($release['edition'])));
+        $edition = ReleaseText::edition($release['edition']);
+        $this->em->persist(new Report($season, null, $tick, self::EDITION, $edition));
+        $outbox = null === $season->channelId() ? [] : [$this->outbox($season->channelId(), $edition)];
         $kind = self::reportKind($tick);
         foreach ($this->em->getRepository(Band::class)->findBy(['season' => $season], ['number' => 'ASC']) as $band) {
             $report = $release['reports'][$band->number()] ?? null;
-            if (null !== $report) {
-                $this->em->persist(new Report($season, $band, $tick, $kind, ReleaseText::report($report)));
+            if (null === $report) {
+                continue;
             }
+            $text = ReleaseText::report($report);
+            $this->em->persist(new Report($season, $band, $tick, $kind, $text));
+            if (null !== $band->player()) {
+                $outbox[] = $this->outbox($band->player()->chatId(), $text);
+            }
+        }
+
+        return $outbox;
+    }
+
+    /**
+     * Старт сезона (ФТ-03): каждому человеку — где стоит и по какому наказу дружина идёт этой ночью; каналу — кто вышел.
+     *
+     * @param list<Band> $people
+     *
+     * @return list<OutboxMessage>
+     */
+    private function announceStart(Season $season, Game $game, array $people): array
+    {
+        $places = new Places($game, new History([], []));
+        $outbox = [];
+        foreach ($people as $band) {
+            $engine = $game->band($band->number());
+            $order = $game->firstOrder($engine);
+            $outbox[] = $this->outbox($band->player()?->chatId() ?? throw new \LogicException('Записался не человек.'), \sprintf(
+                "Сезон начался. Ты — князь %s. Дружина стоит %s: людей %d, серебра %d.\n\n%s\n\nНаказ на следующие сутки отдают до 21:00. Первое донесение воевода пришлёт в 8:00.",
+                $band->princeName(),
+                $places->place($engine->pos(), $engine->id(), 0),
+                $engine->size(),
+                (int) $engine->silver(),
+                null === $order
+                    ? 'Наказа на эту ночь нет: воевода поведёт дружину сам.'
+                    : "Этой ночью дружина идёт по первому наказу:\n".OrderWords::order($places, $engine->id(), 0, $order),
+            ));
+        }
+        if (null !== $season->channelId()) {
+            $princes = array_map(static fn ($band): string => $band->prince(), $game->bands());
+            $outbox[] = $this->outbox($season->channelId(), 'Начался новый сезон. В тёмную землю вышли дружины князей: '.implode(', ', $princes).'. Первый выпуск летописи — в 8:00.');
+        }
+
+        return $outbox;
+    }
+
+    private function outbox(int $chatId, string $text): OutboxMessage
+    {
+        $message = new OutboxMessage($chatId, $text, null, $this->clock->now());
+        $this->em->persist($message);
+
+        return $message;
+    }
+
+    /**
+     * Письма на отправку — после коммита: падение отправки не откатит тик, а откат тика не пошлёт письма (ТЗ 9.4).
+     *
+     * @param list<OutboxMessage> $outbox
+     */
+    private function send(array $outbox): void
+    {
+        foreach ($outbox as $message) {
+            $this->bus->dispatch(new SendTelegram($message->id() ?? throw new \LogicException('Письмо не сохранено.')));
         }
     }
 

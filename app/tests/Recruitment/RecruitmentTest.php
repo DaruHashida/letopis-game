@@ -7,6 +7,7 @@ namespace App\Tests\Recruitment;
 use App\Entity\Band;
 use App\Entity\GameState;
 use App\Entity\Player;
+use App\Outbox\SendTelegram;
 use App\Recruitment\Recruitment;
 use App\Season\GameService;
 use App\Season\SeasonSetup;
@@ -15,6 +16,8 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use Poka\Engine\Snapshot\SnapshotSerializer;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 
 #[Group('integration')]
 final class RecruitmentTest extends KernelTestCase
@@ -29,7 +32,7 @@ final class RecruitmentTest extends KernelTestCase
     {
         self::bootKernel();
         $this->em = self::service(EntityManagerInterface::class);
-        $this->em->getConnection()->executeStatement('TRUNCATE game, player RESTART IDENTITY CASCADE');
+        $this->em->getConnection()->executeStatement('TRUNCATE game, player, outbox_message RESTART IDENTITY CASCADE');
         $this->recruitment = self::service(Recruitment::class);
         $this->games = self::service(GameService::class);
     }
@@ -103,6 +106,32 @@ final class RecruitmentTest extends KernelTestCase
         self::assertSame(28, $game->balance()->mapSize);
         self::assertSame(9, $this->em->getRepository(Band::class)->count([]));
         self::assertSame(9, $this->em->getRepository(Band::class)->count(['botStyle' => null]));
+    }
+
+    #[TestDox('Старт и первое утро: игроку — стартовое сообщение с первым наказом и донесение, в канал — начало и выпуск; всё через outbox')]
+    public function testMessagesGoThroughOutbox(): void
+    {
+        $id = $this->games->open(self::SEED, 6, -100500)->id();
+        $this->recruitment->join($this->player(1), 'Всеволод');
+        $start = new \DateTimeImmutable('2027-01-05 21:00');
+
+        $this->games->start($id, $start);
+        $this->games->advance($id, $start->modify('+'.(66 * 6).' seconds'));
+
+        $rows = $this->em->getConnection()->fetchAllAssociative('SELECT id, chat_id, text FROM outbox_message ORDER BY id');
+        self::assertSame([1001, -100500, -100500, 1001], array_column($rows, 'chat_id'));
+        self::assertStringStartsWith('Сезон начался. Ты — князь Всеволод.', $rows[0]['text']);
+        self::assertStringContainsString('Этой ночью дружина идёт по первому наказу:', $rows[0]['text']);
+        self::assertStringContainsString('Нрав: твёрдо.', $rows[0]['text']);
+        self::assertStringStartsWith('Начался новый сезон.', $rows[1]['text']);
+        self::assertStringContainsString('Всеволод', $rows[1]['text']);
+
+        $transport = self::getContainer()->get('messenger.transport.telegram');
+        self::assertInstanceOf(InMemoryTransport::class, $transport);
+        self::assertSame(
+            array_column($rows, 'id'),
+            array_map(static fn (Envelope $envelope): int => $envelope->getMessage() instanceof SendTelegram ? $envelope->getMessage()->outboxId : 0, $transport->getSent()),
+        );
     }
 
     #[TestDox('Мест шестнадцать: семнадцатому отказ')]
