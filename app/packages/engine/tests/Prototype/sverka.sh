@@ -21,13 +21,13 @@ run() { # что, расширение, последний сид, команд�
 # Наказы ботов для сезона пишет прототип, читает PHP.
 export NAKAZY=$out/nakazy
 
-for kind in world bands paths walk season boty; do
+for kind in world bands paths walk season boty letopis; do
     last=$to
     # Ходьба — десять суток игры на сид, прототипу это четыре секунды; сезон — четырнадцать суток с ботами:
-    # season играет записанные наказы ботов прототипа, boty — наказы, что отдают боты движка.
+    # season играет записанные наказы ботов прототипа, boty — наказы, что отдают боты движка; letopis — летопись сезона с ботами.
     case $kind in
         walk) many=40 ;;
-        season | boty) many=200 ;;
+        season | boty | letopis) many=200 ;;
         *) many=0 ;;
     esac
     if [ "$many" -gt 0 ]; then
@@ -41,7 +41,12 @@ for kind in world bands paths walk season boty; do
     start=$SECONDS
     run "$kind" python "$last" "python3 -B $here/dump_$kind.py"
     middle=$SECONDS
-    run "$kind" php "$last" "${PHP:-php} $here/dump.php $kind"
+    if [ "$kind" = letopis ]; then
+        # Летопись — в приложении, а не в движке.
+        run "$kind" php "$last" "${PHP:-php} tests/Chronicle/dump.php"
+    else
+        run "$kind" php "$last" "${PHP:-php} $here/dump.php $kind"
+    fi
     cmp "$out/$kind.python" "$out/$kind.php"
     echo "$kind: сиды $from–$last совпали; Python $((middle - start)) с, PHP $((SECONDS - middle)) с"
 done

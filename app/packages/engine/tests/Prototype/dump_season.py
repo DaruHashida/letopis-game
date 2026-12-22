@@ -80,12 +80,12 @@ class Season(Game):
         return self.plan_move(path, 'идёт по старой дороге')
 
 
-def play(seed):
+def play(seed, season=Season):
     a = list(ROSTER)
     random.Random(seed).shuffle(a)
     boty.NRAV_OVERRIDE.clear()
     boty.R.seed((WORLD_SEED + seed) * 7 + 1)
-    g = Season(WORLD_SEED + seed, a)
+    g = season(WORLD_SEED + seed, a)
     g.run()
     return g
 
