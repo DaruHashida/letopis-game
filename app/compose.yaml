@@ -21,7 +21,7 @@ services:
   # Ведёт сезоны: расписание ставит тики в очередь, тот же воркер их делает. Воркеров может быть и два.
   worker:
     <<: *php
-    command: [php, bin/console, messenger:consume, scheduler_game, async, --time-limit=3600]
+    command: [php, bin/console, messenger:consume, scheduler_game, telegram, async, --time-limit=3600]
     restart: unless-stopped
     healthcheck: { disable: true }
 

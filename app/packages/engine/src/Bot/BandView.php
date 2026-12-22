@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Poka\Engine\Bot;
 
 use Poka\Engine\Band\Band;
+use Poka\Engine\Band\WallsSeen;
 use Poka\Engine\Engine\Balance;
 use Poka\Engine\Geometry\Cell;
 use Poka\Engine\World\OldTimersWords;
@@ -42,6 +43,23 @@ final readonly class BandView
     public function size(): int
     {
         return $this->band->size();
+    }
+
+    /** Среднее здоровье людей. */
+    public function health(): float
+    {
+        return $this->band->averageHealth();
+    }
+
+    public function strength(): float
+    {
+        return $this->band->strength();
+    }
+
+    /** Какую силу защитников видели за стенами столицы и когда. */
+    public function wallsSeen(): ?WallsSeen
+    {
+        return $this->band->knowledge()->wallsSeen();
     }
 
     public function furs(): float

@@ -10,6 +10,8 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 #[ORM\Table(name: 'band')]
 #[ORM\UniqueConstraint(name: 'band_number', columns: ['game_id', 'number'])]
+#[ORM\UniqueConstraint(name: 'band_prince', columns: ['game_id', 'prince_name'])]
+#[ORM\UniqueConstraint(name: 'band_player', columns: ['game_id', 'player_id'])]
 class Band
 {
     #[ORM\Id]
@@ -24,9 +26,9 @@ class Band
         #[ORM\ManyToOne]
         #[ORM\JoinColumn(name: 'game_id', nullable: false, onDelete: 'CASCADE')]
         private Season $season,
-        // Номер дружины в движке: им дружину называют события.
-        #[ORM\Column(type: 'smallint')]
-        private int $number,
+        // Номер дружины в движке: им дружину называют события. Пока идёт набор, у игрока его нет — места делят по жребию на старте.
+        #[ORM\Column(type: 'smallint', nullable: true)]
+        private ?int $number,
         #[ORM\Column(length: 64)]
         private string $princeName,
         #[ORM\Column(length: 32, nullable: true)]
@@ -37,9 +39,29 @@ class Band
     ) {
     }
 
+    public function season(): Season
+    {
+        return $this->season;
+    }
+
     public function number(): int
     {
-        return $this->number;
+        return $this->number ?? throw new \LogicException('Места дружине ещё не дали: сезон в наборе.');
+    }
+
+    public function seat(int $number): void
+    {
+        $this->number = $number;
+    }
+
+    public function princeName(): string
+    {
+        return $this->princeName;
+    }
+
+    public function player(): ?Player
+    {
+        return $this->player;
     }
 
     public function botStyle(): ?string

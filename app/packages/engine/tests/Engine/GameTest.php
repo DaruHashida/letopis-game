@@ -92,6 +92,49 @@ final class GameTest extends TestCase
         self::assertSame(288, self::startOf($band));
     }
 
+    #[TestDox('Игрок, что не отдал ни одного наказа, в первый вечер идёт в ближний лес промышлять, потом в ближнюю деревню продавать; нрав твёрдо')]
+    public function testFirstOrderWithoutOwn(): void
+    {
+        $world = Scenario::world(['FFFVF', 'FWFFF', 'FFFFF', 'WFFFV', 'FFFFF']);
+        $band = Scenario::band(new Cell(0, 0), 100);
+        Arena::knowAll($band, $world);
+        Arena::game($world, [$band], tick: 0)->advanceTo(1);
+
+        self::assertEquals(new Order(Nrav::Firm, [
+            new OrderStep(StepTarget::place(new Cell(1, 1)), Action::Hunt),
+            new OrderStep(StepTarget::place(new Cell(3, 0)), Action::Sell),
+        ]), $band->plan()?->order);
+    }
+
+    #[TestDox('Ни леса, ни деревни дружина игрока не знает — первого наказа нет, стоит')]
+    public function testNoFirstOrderWithoutKnownPlaces(): void
+    {
+        $world = Scenario::world(['FFFVF', 'FWFFF', 'FFFFF', 'FFFFF', 'FFFFF']);
+        $band = Scenario::band(new Cell(4, 4), 100);
+        Arena::game($world, [$band], tick: 0)->advanceTo(1);
+
+        self::assertNull($band->plan());
+    }
+
+    #[TestDox('Князья игроков носят свои имена, у ботов и пустых мест — из списка')]
+    public function testPlayerPrinces(): void
+    {
+        $game = SeasonBuilder::build(new Balance(), 46, princes: [2 => 'Всеволод']);
+
+        self::assertSame(['Федор', 'Петр', 'Всеволод', 'Ждан'], array_map(static fn (Band $band): string => $band->prince(), \array_slice($game->bands(), 0, 4)));
+    }
+
+    #[TestDox('Игрок взял имя бота — бот берёт первое имя из списка, которого нет ни у кого')]
+    public function testBotYieldsPlayerName(): void
+    {
+        $game = SeasonBuilder::build(new Balance(), 46, princes: [3 => 'Федор', 5 => 'Борис']);
+
+        self::assertSame(
+            ['Ждан', 'Петр', 'Андрей', 'Федор', 'Ратмир', 'Борис', 'Глеб', 'Яромир'],
+            array_map(static fn (Band $band): string => $band->prince(), $game->bands()),
+        );
+    }
+
     #[TestDox('Неверный наказ отвергают сразу, прежний ждущий остаётся')]
     public function testInvalidOrderIsRejected(): void
     {

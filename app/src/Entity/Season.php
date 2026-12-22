@@ -12,6 +12,11 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'game_status', columns: ['status'])]
 class Season
 {
+    private const TICKS_PER_DAY = 144;
+    /** Тик дня, когда бьёт 20:00: сутки начинаются в 21:00, тик — десять минут. */
+    private const WINDOW_FROM = 138;
+    private const WINDOW_SECONDS = 20;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -46,6 +51,11 @@ class Season
         return $this->seed;
     }
 
+    public function channelId(): ?int
+    {
+        return $this->channelId;
+    }
+
     public function status(): SeasonStatus
     {
         return $this->status;
@@ -58,18 +68,31 @@ class Season
 
     public function start(\DateTimeImmutable $at): void
     {
+        if (SeasonStatus::Recruiting !== $this->status) {
+            throw new \LogicException("Сезон {$this->id()} уже начат.");
+        }
         $this->status = SeasonStatus::Running;
         $this->startedAt = $at;
     }
 
-    /** До какого тика сезон должен дойти к этому часу: тик идёт раз в secondsPerTick секунд от начала. */
+    /**
+     * До какого тика сезон должен дойти к этому часу: тик идёт раз в secondsPerTick секунд от начала.
+     * Окно наказа — тики с 20:00 до 21:00 — идёт не быстрее WINDOW_SECONDS на тик: на демо-скорости у игрока
+     * остаются хотя бы две минуты на наказ (ФТ-09).
+     */
     public function dueTick(\DateTimeImmutable $now): int
     {
         if (null === $this->startedAt) {
             return 0;
         }
+        $elapsed = max(0, $now->getTimestamp() - $this->startedAt->getTimestamp());
+        $window = max($this->secondsPerTick, self::WINDOW_SECONDS);
+        $before = self::WINDOW_FROM * $this->secondsPerTick;
+        $day = $before + (self::TICKS_PER_DAY - self::WINDOW_FROM) * $window;
+        $into = $elapsed % $day;
+        $tick = $into < $before ? intdiv($into, $this->secondsPerTick) : self::WINDOW_FROM + intdiv($into - $before, $window);
 
-        return max(0, intdiv($now->getTimestamp() - $this->startedAt->getTimestamp(), $this->secondsPerTick));
+        return intdiv($elapsed, $day) * self::TICKS_PER_DAY + $tick;
     }
 
     public function reach(int $tick, bool $over): void

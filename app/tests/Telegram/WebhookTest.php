@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace App\Tests\Telegram;
 
+use App\Entity\Player;
+use App\Season\GameService;
 use App\Telegram\BotApi;
 use App\Telegram\BotApiException;
+use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
+#[Group('integration')]
 final class WebhookTest extends WebTestCase
 {
     #[TestDox('/start через вебхук: бот отвечает в тот же чат')]
@@ -25,6 +31,66 @@ final class WebhookTest extends WebTestCase
         self::assertSame(42, $chatId);
         self::assertStringStartsWith('Здравствуй, князь Ольга!', $text);
         self::assertStringContainsString('Пока ты спал', $text);
+        self::assertStringContainsString('Набор в сезон ещё не открыт', $text);
+        self::assertSame(1, self::em()->getRepository(Player::class)->count(['tgUserId' => 42]));
+    }
+
+    #[TestDox('/join Имя в открытый набор: князь записан, /start зовёт записаться')]
+    public function testJoin(): void
+    {
+        [$client, $api] = self::bot();
+        $game = self::getContainer()->get(GameService::class);
+        self::assertInstanceOf(GameService::class, $game);
+        $game->open(46, 6);
+
+        self::post($client, self::update('/start'));
+        self::post($client, self::update('/join всеволод'));
+
+        self::assertStringContainsString('/join Всеволод', $api->sent()[0][1] ?? '');
+        self::assertStringStartsWith('Князь Всеволод записан', $api->sent()[1][1] ?? '');
+    }
+
+    #[TestDox('/help и /rules — справка и правила')]
+    public function testHelpAndRules(): void
+    {
+        [$client, $api] = self::bot();
+
+        self::post($client, self::update('/help'));
+        self::post($client, self::update('/rules'));
+
+        self::assertStringContainsString('/наказ лес у Березника', $api->sent()[0][1] ?? '');
+        self::assertStringContainsString('Что можно делать и где', $api->sent()[1][1] ?? '');
+    }
+
+    #[TestDox('Больше 30 сообщений в минуту от одного игрока — лишние не разбираются')]
+    public function testPlayerRateLimit(): void
+    {
+        [$client, $api] = self::bot();
+
+        for ($i = 0; $i < 31; ++$i) {
+            self::post($client, self::update('/help'));
+        }
+
+        self::assertCount(30, $api->sent());
+    }
+
+    #[TestDox('Кнопка «Записаться в сезон» под приветствием: бот спрашивает имя князя')]
+    public function testJoinButton(): void
+    {
+        [$client, $api] = self::bot();
+        $game = self::getContainer()->get(GameService::class);
+        self::assertInstanceOf(GameService::class, $game);
+        $game->open(46, 6);
+
+        self::post($client, self::update('/start'));
+        $button = $api->lastKeyboard()?->rows[0][0] ?? ['', ''];
+        self::post($client, json_encode(['update_id' => 2, 'callback_query' => [
+            'id' => 'cb1', 'from' => ['id' => 42], 'message' => ['message_id' => 1, 'chat' => ['id' => 42]], 'data' => $button[1],
+        ]], \JSON_THROW_ON_ERROR));
+
+        self::assertSame('Записаться в сезон', $button[0]);
+        self::assertSame([['cb1', '']], $api->answered());
+        self::assertStringStartsWith('Как зовут твоего князя?', $api->sent()[1][1] ?? '');
     }
 
     public function testUnknownTextGetsHint(): void
@@ -96,6 +162,10 @@ final class WebhookTest extends WebTestCase
     {
         $client = self::createClient();
         $client->disableReboot();
+        self::em()->getConnection()->executeStatement('TRUNCATE game, player RESTART IDENTITY CASCADE');
+        $limits = self::getContainer()->get('limiter.player_commands');
+        self::assertInstanceOf(RateLimiterFactoryInterface::class, $limits);
+        $limits->create('42')->reset();
         self::getContainer()->set(BotApi::class, $api);
 
         return [$client, $api];
@@ -105,7 +175,7 @@ final class WebhookTest extends WebTestCase
     {
         return json_encode([
             'update_id' => 1,
-            'message' => ['chat' => ['id' => 42, 'type' => $chatType], 'from' => ['first_name' => $name], 'text' => $text],
+            'message' => ['chat' => ['id' => 42, 'type' => $chatType], 'from' => ['id' => 42, 'first_name' => $name], 'text' => $text],
         ], \JSON_THROW_ON_ERROR);
     }
 
@@ -116,5 +186,12 @@ final class WebhookTest extends WebTestCase
             $server['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN'] = $secret;
         }
         $client->request('POST', '/telegram/webhook', server: $server, content: $body);
+    }
+
+    private static function em(): EntityManagerInterface
+    {
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+
+        return $em instanceof EntityManagerInterface ? $em : throw new \LogicException('Нет EntityManager.');
     }
 }

@@ -30,4 +30,9 @@ class Player
     {
         return $this->id;
     }
+
+    public function chatId(): int
+    {
+        return $this->tgChatId;
+    }
 }

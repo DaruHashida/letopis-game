@@ -65,7 +65,7 @@ final class GameServiceTest extends KernelTestCase
     {
         $id = $this->games->create(self::SEED, self::SECONDS_PER_TICK, $this->start)->id();
         foreach ([7, 144, 145, 400, 1000] as $tick) {
-            $this->games->advance($id, $this->at($tick * self::SECONDS_PER_TICK));
+            $this->games->advance($id, $this->atTick($tick));
             $this->em->clear();
         }
 
@@ -82,7 +82,7 @@ final class GameServiceTest extends KernelTestCase
     {
         $id = $this->games->create(self::SEED, self::SECONDS_PER_TICK, $this->start)->id();
         foreach ([66, 70, 139, 400] as $tick) {
-            $this->games->advance($id, $this->at($tick * self::SECONDS_PER_TICK));
+            $this->games->advance($id, $this->atTick($tick));
             $this->em->clear();
         }
 
@@ -174,5 +174,13 @@ final class GameServiceTest extends KernelTestCase
     private function at(int $seconds): \DateTimeImmutable
     {
         return $this->start->modify("+{$seconds} seconds");
+    }
+
+    /** Когда сезон доходит до тика $tick: окно наказа с 20:00 до 21:00 идёт по 20 секунд на тик. */
+    private function atTick(int $tick): \DateTimeImmutable
+    {
+        $inDay = $tick % 144;
+
+        return $this->at(intdiv($tick, 144) * (138 * self::SECONDS_PER_TICK + 6 * 20) + min($inDay, 138) * self::SECONDS_PER_TICK + max(0, $inDay - 138) * 20);
     }
 }

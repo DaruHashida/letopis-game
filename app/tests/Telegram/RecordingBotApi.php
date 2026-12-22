@@ -6,6 +6,7 @@ namespace App\Tests\Telegram;
 
 use App\Telegram\BotApi;
 use App\Telegram\BotApiException;
+use App\Telegram\Keyboard;
 
 /**
  * Bot API понарошку: помнит, что просили, и отдаёт заготовленные обновления.
@@ -14,6 +15,15 @@ final class RecordingBotApi implements BotApi
 {
     /** @var list<array{int, string}> */
     private array $sent = [];
+
+    /** @var list<?Keyboard> кнопки к сообщениям из sent, по порядку */
+    private array $keyboards = [];
+
+    /** @var list<array{int, int, string}> чат, номер сообщения, новый текст */
+    private array $edited = [];
+
+    /** @var list<array{string, string}> нажатие и ответ на него */
+    private array $answered = [];
 
     /** @var list<int> */
     private array $offsets = [];
@@ -28,10 +38,26 @@ final class RecordingBotApi implements BotApi
     ) {
     }
 
-    public function sendMessage(int $chatId, string $text): void
+    public function sendMessage(int $chatId, string $text, ?Keyboard $keyboard = null): int
     {
         $this->failIfAsked();
         $this->sent[] = [$chatId, $text];
+        $this->keyboards[] = $keyboard;
+
+        return \count($this->sent);
+    }
+
+    public function editMessageText(int $chatId, int $messageId, string $text, ?Keyboard $keyboard = null): void
+    {
+        $this->failIfAsked();
+        $this->edited[] = [$chatId, $messageId, $text];
+        $this->keyboards[] = $keyboard;
+    }
+
+    public function answerCallbackQuery(string $callbackId, string $text = ''): void
+    {
+        $this->failIfAsked();
+        $this->answered[] = [$callbackId, $text];
     }
 
     public function getUpdates(int $offset, int $timeout): array
@@ -54,6 +80,24 @@ final class RecordingBotApi implements BotApi
     public function sent(): array
     {
         return $this->sent;
+    }
+
+    /** @return list<array{int, int, string}> */
+    public function edited(): array
+    {
+        return $this->edited;
+    }
+
+    /** @return list<array{string, string}> */
+    public function answered(): array
+    {
+        return $this->answered;
+    }
+
+    /** Кнопки последнего отправленного или переписанного сообщения. */
+    public function lastKeyboard(): ?Keyboard
+    {
+        return [] === $this->keyboards ? null : $this->keyboards[array_key_last($this->keyboards)];
     }
 
     /** @return list<int> */

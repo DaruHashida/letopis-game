@@ -17,7 +17,7 @@ use Poka\Engine\World\DistanceBand;
 use Poka\Engine\World\Terrain;
 
 /**
- * Общие приёмы ботов из правила 23: ремесло, поиск столицы, засадный план.
+ * Общие приёмы ботов из правила 23: ремесло, поиск столицы, засадный план; и первый наказ игрока из ТЗ.
  */
 final readonly class BotKit
 {
@@ -104,6 +104,21 @@ final readonly class BotKit
         return [...$first, new OrderStep(StepTarget::place($forest), Action::Hunt, Deadline::Morning)];
     }
 
+    /** Расспросить стариков ближней нерасспрошенной деревни, если на расспросы есть серебро сверх жалованья. */
+    public function ask(BandView $me): ?OrderStep
+    {
+        $balance = $me->balance();
+        $unasked = array_values(array_filter(
+            $this->villages($me),
+            static fn (Cell $village): bool => !$me->heardWords($village) && $village->manh($me->pos()) <= self::ASK_RADIUS,
+        ));
+        $nearest = $this->nearest($me, $unasked);
+
+        return null !== $nearest && $me->silver() >= $balance->askCost + $me->size() * $balance->upkeep
+            ? new OrderStep(StepTarget::place($nearest), Action::Ask)
+            : null;
+    }
+
     /**
      * Поиск столицы: расспросить в ближней деревне, потом — туда, куда сходятся слова стариков, или по дороге.
      *
@@ -111,16 +126,8 @@ final readonly class BotKit
      */
     public function seek(BandView $me, RandomSource $rng): array
     {
-        $balance = $me->balance();
-        $steps = [];
-        $unasked = array_values(array_filter(
-            $this->villages($me),
-            static fn (Cell $village): bool => !$me->heardWords($village) && $village->manh($me->pos()) <= self::ASK_RADIUS,
-        ));
-        $nearest = $this->nearest($me, $unasked);
-        if (null !== $nearest && $me->silver() >= $balance->askCost + $me->size() * $balance->upkeep) {
-            $steps[] = new OrderStep(StepTarget::place($nearest), Action::Ask);
-        }
+        $ask = $this->ask($me);
+        $steps = null === $ask ? [] : [$ask];
         $guess = $this->estimate($me);
         if (null !== $guess) {
             $steps[] = new OrderStep(StepTarget::side(Side::between($me->pos(), $guess)), Action::Explore, Deadline::Evening);
@@ -157,21 +164,58 @@ final readonly class BotKit
         if ($this->broke($me) || $me->size() <= 2 || null === $spot) {
             return new Order($nrav, $this->economy($me, $rng));
         }
-        $post = static fn (Deadline $until): OrderStep => new OrderStep(StepTarget::place($spot), $what, $until);
         if (null !== $road && Action::TollPost === $what) {
-            // Блокада держится, пока стоят: весь день на дороге, без похода в село.
-            return new Order($nrav, [$post(Deadline::Evening)]);
+            return new Order($nrav, $this->roadPost($road));
         }
+
+        return new Order($nrav, $this->post($me, $spot, $what, $hire));
+    }
+
+    /**
+     * Засада или застава с походом в село за людьми. Нанимают больше одного — пост ночь и утро, днём в село, к вечеру назад.
+     *
+     * @return list<OrderStep>
+     */
+    public function post(BandView $me, Cell $spot, Action $what, int $hire): array
+    {
+        $post = static fn (Deadline $until): OrderStep => new OrderStep(StepTarget::place($spot), $what, $until);
         $village = $this->bestVillage($me, $spot);
         $hireStep = null === $village ? [] : [new OrderStep(StepTarget::place($village), Action::SellAndHire, count: $hire)];
-        // Нанимают больше одного — пост ночь и утро, днём в село, к вечеру назад.
         [$before, $after] = $hire > 1 ? [Deadline::Noon, Deadline::Evening] : [Deadline::Evening, Deadline::Morning];
 
-        return new Order($nrav, [$post($before), ...$hireStep, $post($after)]);
+        return [$post($before), ...$hireStep, $post($after)];
+    }
+
+    /**
+     * Застава на дороге у чужой столицы: блокада держится, пока стоят, — весь день на дороге, без похода в село.
+     *
+     * @return list<OrderStep>
+     */
+    public function roadPost(Cell $spot): array
+    {
+        return [new OrderStep(StepTarget::place($spot), Action::TollPost, Deadline::Evening)];
+    }
+
+    /**
+     * Первый наказ игрока, пока своего нет: ближний лес — промышлять, ближняя деревня — продать; нрав «твёрдо».
+     */
+    public function firstOrder(BandView $me): ?Order
+    {
+        $steps = [];
+        $forest = $this->nearest($me, $this->forests($me));
+        if (null !== $forest) {
+            $steps[] = new OrderStep(StepTarget::place($forest), Action::Hunt);
+        }
+        $village = $this->nearest($me, $this->villages($me));
+        if (null !== $village) {
+            $steps[] = new OrderStep(StepTarget::place($village), Action::Sell);
+        }
+
+        return [] === $steps ? null : new Order(Nrav::Firm, $steps);
     }
 
     /** @return list<Cell> известные леса, не выбитые и не гиблые */
-    private function forests(BandView $me): array
+    public function forests(BandView $me): array
     {
         $forests = [];
         foreach ($me->terrains() as $key => $terrain) {
@@ -185,7 +229,7 @@ final readonly class BotKit
     }
 
     /** @return list<Cell> */
-    private function villages(BandView $me): array
+    public function villages(BandView $me): array
     {
         $villages = [];
         foreach ($me->terrains() as $key => $terrain) {
@@ -198,7 +242,7 @@ final readonly class BotKit
     }
 
     /** @param list<Cell> $cells ближайшая по кресту; при равенстве — первая */
-    private function nearest(BandView $me, array $cells): ?Cell
+    public function nearest(BandView $me, array $cells): ?Cell
     {
         $best = null;
         foreach ($cells as $cell) {
@@ -211,7 +255,7 @@ final readonly class BotKit
     }
 
     /** Деревня, где выгоднее продать: основа цены × max(меха, 15) − 2,5 × шаги от $from. */
-    private function bestVillage(BandView $me, ?Cell $from = null): ?Cell
+    public function bestVillage(BandView $me, ?Cell $from = null): ?Cell
     {
         $balance = $me->balance();
         $from ??= $me->pos();
@@ -272,7 +316,7 @@ final readonly class BotKit
     }
 
     /** Место у торга: подход к деревне, где вчера продали больше всего, — ближний к боту известный сосед по кресту. */
-    private function marketSpot(BandView $me, PublicInfo $info): ?Cell
+    public function marketSpot(BandView $me, PublicInfo $info): ?Cell
     {
         $best = null;
         $bestRank = null;
@@ -297,7 +341,7 @@ final readonly class BotKit
     }
 
     /** Место на дороге у столицы, в 2–4 шагах. Дорога — по жребию от id дружины, чтобы посты расходились по разным путям. */
-    private function roadSpot(BandView $me): ?Cell
+    public function roadSpot(BandView $me): ?Cell
     {
         $capital = $me->capital();
         if (null === $capital) {
