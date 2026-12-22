@@ -6,6 +6,8 @@ namespace Poka\Engine\Engine;
 
 use Poka\Engine\Band\Band;
 use Poka\Engine\Band\Newcomers;
+use Poka\Engine\Bot\Bots;
+use Poka\Engine\Bot\BotStyle;
 use Poka\Engine\Decision\HoldRoutine;
 use Poka\Engine\Decision\PlanFollower;
 use Poka\Engine\Decision\Routines;
@@ -74,14 +76,20 @@ use Poka\Engine\World\WorldGenerator;
  */
 final class SeasonBuilder
 {
-    public static function build(Balance $balance, int $seed): Game
+    private const BOT_SEED_FACTOR = 7;
+
+    /** @param array<int, BotStyle> $bots id дружины → стиль бота; остальные дружины — игроков */
+    public static function build(Balance $balance, int $seed, array $bots = []): Game
     {
         $random = SeededRandom::fromSeed($seed);
         $world = (new WorldGenerator($balance))->generate($random);
         $newcomers = new Newcomers($random);
         $bands = (new Muster($balance, $newcomers, new Reveal($balance, $world, new Market($balance))))->gather($world);
 
-        return self::assemble($balance, $world, $bands, $random, $newcomers);
+        // У ботов свой случай от зерна сезона (правило 23).
+        $botRandom = SeededRandom::fromSeed($seed * self::BOT_SEED_FACTOR + 1);
+
+        return self::assemble($balance, $world, $bands, $random, $newcomers, bots: [] === $bots ? null : new Bots($bots, $botRandom));
     }
 
     /**
@@ -90,13 +98,13 @@ final class SeasonBuilder
      * @param list<Band> $bands     по id, id — номер в списке
      * @param Newcomers  $newcomers те, кто собирал дружины: они помнят, чьи имена уже заняты
      */
-    public static function assemble(Balance $balance, World $world, array $bands, RandomSource $random, Newcomers $newcomers, int $tick = 0): Game
+    public static function assemble(Balance $balance, World $world, array $bands, RandomSource $random, Newcomers $newcomers, int $tick = 0, ?Bots $bots = null): Game
     {
         $market = new Market($balance);
         $events = new EventLog();
         $runner = self::runner($balance, $world, $random, $newcomers, new Reveal($balance, $world, $market), $market, $events);
 
-        return new Game($balance, $world, $bands, new Clock($balance, $tick), $random, $events, $runner, new OrderValidator());
+        return new Game($balance, $world, $bands, new Clock($balance, $tick), $random, $events, $runner, new OrderValidator(), $bots);
     }
 
     private static function runner(Balance $balance, World $world, RandomSource $random, Newcomers $newcomers, Reveal $reveal, Market $market, EventLog $events): TickRunner

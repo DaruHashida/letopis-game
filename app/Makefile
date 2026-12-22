@@ -4,8 +4,9 @@ export GID := $(shell id -g)
 PHP = docker compose run --rm --no-deps php
 SEEDS ?= 0 1999
 SEED ?= 46
+SEASONS ?= 300
 
-.PHONY: up down install test stan cs cs-fix infection check poll sverka simulate
+.PHONY: up down install test stan cs cs-fix infection check poll sverka simulate balance
 
 up: install
 	docker compose up -d --build --wait
@@ -42,3 +43,7 @@ sverka:
 
 simulate:
 	$(PHP) bin/console game:simulate --seed=$(SEED)
+
+# Сезоны ботов с сидами от 0: таблица побед по стилям, скорость и профиль тика.
+balance:
+	$(PHP) bin/console game:simulate --seasons=$(SEASONS)

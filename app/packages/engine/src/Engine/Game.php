@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Poka\Engine\Engine;
 
 use Poka\Engine\Band\Band;
+use Poka\Engine\Bot\Bots;
 use Poka\Engine\Event\EventLog;
 use Poka\Engine\Event\GameEvent;
 use Poka\Engine\Order\InvalidOrder;
@@ -31,6 +32,7 @@ final class Game
         private readonly EventLog $events,
         private readonly TickRunner $runner,
         private readonly OrderValidator $validator,
+        private readonly ?Bots $bots = null,
     ) {
     }
 
@@ -79,6 +81,21 @@ final class Game
     {
         $this->validator->check($order, $this->band($bandId));
         $this->pending[$bandId] = $order;
+    }
+
+    /** Наказ бота на эти 21:00 — по тем же правилам, что у игрока; у дружины игрока — null. */
+    public function botOrder(Band $band): ?Order
+    {
+        $order = $this->bots?->order($band, $this->world, $this->balance, $this->clock->day());
+        if (null !== $order) {
+            try {
+                $this->validator->check($order, $band);
+            } catch (InvalidOrder $e) {
+                throw new \LogicException(\sprintf('Бот дружины %d отдал негодный наказ: %s', $band->id(), $e->getMessage()), previous: $e);
+            }
+        }
+
+        return $order;
     }
 
     public function takeOrder(int $bandId): ?Order

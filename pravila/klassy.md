@@ -112,6 +112,7 @@ packages/engine/src/
 │   ├── PlanIdea.php           замысел: стиль, наказ, три строки воеводы
 │   ├── BotKit.php             общие приёмы: ремесло, поиск столицы, засадный план
 │   ├── BotStyles.php          имя стиля → объект
+│   ├── Bots.php               боты сезона: стиль по id дружины и их генератор случая
 │   └── Style/                 Householder, Trailblazer, Besieger, Raider, Publican,
 │                              Hunter, Patient, RandomStyle
 ├── Random/
