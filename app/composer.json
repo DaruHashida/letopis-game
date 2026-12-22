@@ -5,19 +5,27 @@
     "license": "proprietary",
     "require": {
         "php": ">=8.3",
+        "doctrine/doctrine-bundle": "^2.19",
+        "doctrine/doctrine-migrations-bundle": "^3.7",
+        "doctrine/orm": "^3.8",
         "poka/engine": "^0.1",
+        "symfony/amqp-messenger": "7.4.*",
         "symfony/console": "7.4.*",
         "symfony/dotenv": "7.4.*",
         "symfony/framework-bundle": "7.4.*",
         "symfony/http-client": "7.4.*",
+        "symfony/lock": "7.4.*",
+        "symfony/messenger": "7.4.*",
         "symfony/monolog-bundle": "^4.0",
         "symfony/runtime": "7.4.*",
+        "symfony/scheduler": "7.4.*",
         "symfony/yaml": "7.4.*"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.64",
         "infection/infection": "^0.32",
         "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan-doctrine": "^2.1",
         "phpstan/phpstan-phpunit": "^2.0",
         "phpunit/phpunit": "^12.0",
         "symfony/browser-kit": "7.4.*"

@@ -1,11 +1,13 @@
 # Канал http_client выключен намеренно: он пишет адреса запросов, а в адресе Bot API — токен бота.
 monolog:
+    # Предупреждения об устаревшем — в свой канал: в консоли их не видно, иначе вывод любой команды тонет в шуме Doctrine.
+    channels: ['deprecation']
     handlers:
         stderr:
             type: stream
             path: php://stderr
             level: debug
-            channels: ['!event', '!http_client']
+            channels: ['!event', '!http_client', '!doctrine', '!deprecation']
 
 when@prod:
     monolog:

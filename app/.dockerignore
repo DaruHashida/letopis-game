@@ -4,6 +4,7 @@
 !composer.json
 !composer.lock
 !config
+!migrations
 !docker/php
 !packages/engine/composer.json
 !packages/engine/src
