@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Season\SeasonSetup;
 use Poka\Engine\Band\Band;
 use Poka\Engine\Bot\BotStyle;
 use Poka\Engine\Bot\BotStyles;
 use Poka\Engine\Engine\Balance;
 use Poka\Engine\Engine\Game;
-use Poka\Engine\Engine\SeasonBuilder;
-use Poka\Engine\Random\SeededRandom;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -21,9 +20,6 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand('game:simulate', 'Прогоняет сезон ботов по сиду или много сезонов подряд с таблицей побед')]
 final class GameSimulateCommand extends Command
 {
-    /** Мир сезона N — от сида 5000 + N, места ботов — по жребию от N, как в progon.py: иначе места связаны с картой. */
-    private const WORLD_SEED = 5000;
-
     protected function configure(): void
     {
         $this
@@ -48,8 +44,8 @@ final class GameSimulateCommand extends Command
     private function one(SymfonyStyle $io, int $seed): int
     {
         $balance = new Balance();
-        $bots = self::bots($seed);
-        $game = SeasonBuilder::build($balance, self::WORLD_SEED + $seed, $bots);
+        $bots = SeasonSetup::bots($seed);
+        $game = SeasonSetup::build($balance, $seed, $bots);
         $started = hrtime(true);
         $rows = [];
         for ($day = 1; $day <= $balance->days; ++$day) {
@@ -83,8 +79,8 @@ final class GameSimulateCommand extends Command
         $started = hrtime(true);
         $io->progressStart($seasons);
         for ($seed = 0; $seed < $seasons; ++$seed) {
-            $bots = self::bots($seed);
-            $game = SeasonBuilder::build($balance, self::WORLD_SEED + $seed, $bots);
+            $bots = SeasonSetup::bots($seed);
+            $game = SeasonSetup::build($balance, $seed, $bots);
             $this->play($game, $balance, $evening, $other);
             ++$wins[$bots[$game->winner()->id()]->name()];
             $found += (int) $game->world()->capital()->isFound();
@@ -144,11 +140,5 @@ final class GameSimulateCommand extends Command
     private static function profile(array $ms): array
     {
         return [\sprintf('%.3f', array_sum($ms) / max(1, \count($ms))), \sprintf('%.3f', [] === $ms ? 0.0 : max($ms))];
-    }
-
-    /** @return array<int, BotStyle> все места — боты, рассаженные по жребию от номера сезона */
-    private static function bots(int $seed): array
-    {
-        return SeededRandom::fromSeed($seed)->shuffle(BotStyles::all());
     }
 }

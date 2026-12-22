@@ -14,19 +14,46 @@ defaults:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # Для интеграционных тестов: снимок, журнал и блокировка тика — на настоящих Postgres и Redis.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: poka
+          POSTGRES_USER: poka
+          POSTGRES_PASSWORD: poka
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U poka" --health-interval 3s --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
+          extensions: pdo_pgsql, amqp, redis
           coverage: pcov
-          # Без этого pcov считает только src/ и не видит движок.
-          ini-values: pcov.directory=${{ github.workspace }}/app
+          # pcov.directory — без него pcov считает только src/ и не видит движок.
+          # memory_limit — setup-php снимает предел, и мутант с бесконечным циклом съедал память раннера:
+          # шаг infection убивало на двадцатой минуте. С пределом такой мутант падает сам и считается убитым.
+          ini-values: pcov.directory=${{ github.workspace }}/app, memory_limit=1G
       - run: composer install --no-interaction --no-progress
       - run: composer validate --strict
       - run: vendor/bin/php-cs-fixer fix --dry-run --diff
       - run: vendor/bin/phpstan analyse --no-progress
       - run: vendor/bin/phpunit --coverage-text --only-summary-for-coverage-text
+      - name: Интеграционные тесты
+        env:
+          APP_ENV: test
+          DATABASE_URL: postgresql://poka:poka@127.0.0.1:5432/poka
+          REDIS_URL: redis://127.0.0.1:6379
+        run: |
+          bin/console doctrine:database:create --if-not-exists
+          bin/console doctrine:migrations:migrate --no-interaction
+          bin/console doctrine:schema:validate
+          vendor/bin/phpunit --group integration
       - run: vendor/bin/infection --threads=max --no-progress
       - name: Сверка с прототипом
         run: packages/engine/tests/Prototype/sverka.sh 0 1999

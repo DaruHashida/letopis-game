@@ -6,19 +6,27 @@ SEEDS ?= 0 1999
 SEED ?= 46
 SEASONS ?= 300
 
-.PHONY: up down install test stan cs cs-fix infection check poll sverka simulate balance
+PHP_LIVE = docker compose run --rm -e APP_ENV=test -e DATABASE_URL=postgresql://poka:poka@postgres:5432/poka -e REDIS_URL=redis://redis:6379 php
+
+.PHONY: up down install test test-integration stan cs cs-fix infection check poll sverka simulate balance
 
 up: install
 	docker compose up -d --build --wait
+	$(PHP) bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
 
 down:
 	docker compose down
 
 install:
-	docker run --rm -u $(UID):$(GID) -v $(CURDIR):/app composer:2 install --no-interaction
+	docker compose build php
+	$(PHP) composer install --no-interaction
 
 test:
 	$(PHP) vendor/bin/phpunit --coverage-text --only-summary-for-coverage-text
+
+# Тесты с настоящей базой: схема тестовой базы — по миграциям.
+test-integration:
+	$(PHP_LIVE) sh -c 'bin/console doctrine:database:create --if-not-exists -q && bin/console doctrine:migrations:migrate -n -q && vendor/bin/phpunit --group integration'
 
 stan:
 	$(PHP) vendor/bin/phpstan analyse

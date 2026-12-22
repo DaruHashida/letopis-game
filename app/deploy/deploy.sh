@@ -25,6 +25,8 @@ if ! compose up -d --wait --no-deps "php-$next"; then
     exit 1
 fi
 
+compose exec -T "php-$next" php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+
 # Пишем поверх, а не подменяем файл: nginx всегда видит его целиком через каталог.
 echo "upstream php { server php-$next:9000; }" > upstream/active.conf
 compose up -d --no-deps nginx
@@ -39,5 +41,7 @@ if [[ -n $active ]]; then
     compose stop "php-$active"
 fi
 
+# Воркер доделывает текущее письмо и уходит, новый подхватывает очередь с того же места.
+WORKER_IMAGE=$image compose --profile worker up -d --no-deps worker
 compose exec -T "php-$next" php bin/console bot:webhook
 echo "Выкачено: $image ($next)."

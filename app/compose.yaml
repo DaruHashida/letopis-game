@@ -1,19 +1,29 @@
 name: poka-dev
 
+x-php: &php
+  build:
+    context: .
+    dockerfile: docker/php/Dockerfile
+    target: dev
+  # Файлы в var/ и vendor/ остаются вашими, а не root.
+  user: "${UID:-1000}:${GID:-1000}"
+  volumes:
+    - .:/app
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+
 services:
   php:
-    build:
-      context: .
-      dockerfile: docker/php/Dockerfile
-      target: dev
-    # Файлы в var/ и vendor/ остаются вашими, а не root.
-    user: "${UID:-1000}:${GID:-1000}"
-    volumes:
-      - .:/app
-    depends_on:
-      postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
-      rabbitmq: { condition: service_healthy }
+    <<: *php
+
+  # Ведёт сезоны: расписание ставит тики в очередь, тот же воркер их делает. Воркеров может быть и два.
+  worker:
+    <<: *php
+    command: [php, bin/console, messenger:consume, scheduler_game, async, --time-limit=3600]
+    restart: unless-stopped
+    healthcheck: { disable: true }
 
   nginx:
     image: nginx:1.27-alpine

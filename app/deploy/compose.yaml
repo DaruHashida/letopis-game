@@ -18,6 +18,14 @@ services:
     image: ${GREEN_IMAGE:-poka-app:none}
     profiles: [green]
 
+  # Ведёт сезоны по часам: расписание и тики из очереди.
+  worker:
+    <<: *php
+    image: ${WORKER_IMAGE:-poka-app:none}
+    command: [php, bin/console, messenger:consume, scheduler_game, async, --time-limit=3600]
+    healthcheck: { disable: true }
+    profiles: [worker]
+
   nginx:
     image: nginx:1.27-alpine
     restart: unless-stopped

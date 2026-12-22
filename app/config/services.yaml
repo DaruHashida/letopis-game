@@ -5,7 +5,7 @@ services:
 
     App\:
         resource: '../src/'
-        exclude: '../src/Kernel.php'
+        exclude: ['../src/Kernel.php', '../src/Entity/']
 
     App\Health\HealthCheck:
         arguments:
