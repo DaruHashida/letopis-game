@@ -39,7 +39,7 @@ final readonly class Muster
             $names[$id] = $princes[$id] ?? self::PRINCES[$id];
         }
         // Имя, что взял игрок, у бота не повторяется: бот берёт первое имя из списка, которого нет ни у кого.
-        $free = array_values(array_diff(self::PRINCES, $names));
+        $free = array_diff(self::PRINCES, $names);
         foreach ($names as $id => $name) {
             if (!isset($princes[$id]) && \in_array($name, $princes, true)) {
                 $names[$id] = array_shift($free) ?? throw new \LogicException('Князей в списке не хватило.');

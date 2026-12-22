@@ -9,6 +9,7 @@ use Poka\Engine\Order\Action;
 use Poka\Engine\Order\Deadline;
 use Poka\Engine\Order\OrderStep;
 use Poka\Engine\Order\StepTarget;
+use Poka\Engine\Order\TargetKind;
 use Poka\Engine\Random\RandomSource;
 use Poka\Engine\World\Terrain;
 
@@ -115,7 +116,7 @@ final readonly class OrderAdvisor
         };
         $steps = $this->kit->economy($me, $rng, count: self::HOUSEHOLD_HIRE);
         $danger = $this->danger($me, $steps);
-        $others = $this->stronger($seen, $steps);
+        $others = $this->stronger($me, $seen, $steps);
         [$risk, $place, $band] = match (true) {
             null !== $danger => [Risk::Danger, $danger, null],
             ($info->soldYesterday[$village->key()] ?? 0.0) > self::CHEAP_SHARE * $balance->priceSaturation => [Risk::Cheap, $village, null],
@@ -140,7 +141,7 @@ final readonly class OrderAdvisor
         }
         $steps = $this->kit->seek($me, $rng);
         $danger = $this->danger($me, $steps);
-        $others = $this->stronger($seen, $steps);
+        $others = $this->stronger($me, $seen, $steps);
         [$risk, $place, $band] = match (true) {
             null !== $danger => [Risk::Danger, $danger, null],
             null !== $others => [Risk::Others, null, $others],
@@ -174,7 +175,7 @@ final readonly class OrderAdvisor
             return null;
         }
         $steps = $this->kit->post($me, $spot, Action::TollPost, self::PUBLICAN_HIRE);
-        $others = $this->stronger($seen, $steps);
+        $others = $this->stronger($me, $seen, $steps);
 
         return new PlanIdea(IdeaKind::MarketPost, $steps, Gain::Treasury, null === $others ? Risk::Small : Risk::Others, band: $others);
     }
@@ -251,7 +252,7 @@ final readonly class OrderAdvisor
         if (null !== $info->holderId) {
             return new PlanIdea(IdeaKind::Take, $steps, Gain::GloryBig, Risk::Walls, band: $info->holderId);
         }
-        $others = $this->stronger($seen, $steps);
+        $others = $this->stronger($me, $seen, $steps);
 
         return new PlanIdea(IdeaKind::Take, $steps, Gain::GloryBig, null === $others ? Risk::Small : Risk::Others, band: $others);
     }
@@ -266,7 +267,7 @@ final readonly class OrderAdvisor
         if (!$this->kit->holds($me, $info)) {
             return null;
         }
-        $others = $this->stronger($seen, $this->kit->hold());
+        $others = $this->stronger($me, $seen, $this->kit->hold());
         [$risk, $band] = match (true) {
             $info->blockade => [Risk::Hunger, null],
             null !== $others => [Risk::Others, $others],
@@ -337,7 +338,7 @@ final readonly class OrderAdvisor
      */
     private function danger(BandView $me, array $steps): ?Cell
     {
-        foreach (self::places($steps) as $place) {
+        foreach (self::places($me, $steps) as $place) {
             foreach ($me->terrains() as $key => $terrain) {
                 $cell = Cell::fromKey($key);
                 if ($me->isKnownDanger($cell) && $cell->cheb($place) <= 1) {
@@ -355,9 +356,9 @@ final readonly class OrderAdvisor
      * @param list<Sighting>  $seen
      * @param list<OrderStep> $steps
      */
-    private function stronger(array $seen, array $steps): ?int
+    private function stronger(BandView $me, array $seen, array $steps): ?int
     {
-        foreach (self::places($steps) as $place) {
+        foreach (self::places($me, $steps) as $place) {
             foreach ($seen as $sighting) {
                 if ($sighting->stronger && $sighting->cell->cheb($place) <= self::NEAR) {
                     return $sighting->bandId;
@@ -371,14 +372,15 @@ final readonly class OrderAdvisor
     /**
      * @param list<OrderStep> $steps
      *
-     * @return list<Cell> клетки, куда ведут шаги «место»
+     * @return list<Cell> клетки, куда ведут шаги: место или известная столица
      */
-    private static function places(array $steps): array
+    private static function places(BandView $me, array $steps): array
     {
         $cells = [];
         foreach ($steps as $step) {
-            if (null !== $step->target->cell) {
-                $cells[] = $step->target->cell;
+            $cell = TargetKind::Capital === $step->target->kind ? $me->capital() : $step->target->cell;
+            if (null !== $cell) {
+                $cells[] = $cell;
             }
         }
 
