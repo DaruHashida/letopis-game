@@ -156,6 +156,31 @@ final class OrderAdvisorTest extends TestCase
         self::assertGreaterThanOrEqual(8, \count($kinds));
     }
 
+    #[TestDox('Замысел даёт тот же наказ, что бот этого стиля: торг — хозяйственник, осада — осадник, держать — любой держатель')]
+    public function testIdeasMatchBotStyles(): void
+    {
+        $game = SeasonBuilder::build(new Balance(), 46, SeededRandom::fromSeed(46)->shuffle(BotStyles::all()));
+        $styles = ['торг' => BotStyles::byName('хозяйственник'), 'осада' => BotStyles::byName('осадник'), 'держать' => BotStyles::byName('хозяйственник')];
+        $compared = [];
+        for ($evening = self::TICK; $evening < $game->balance()->seasonTicks(); $evening += $game->balance()->ticksPerDay) {
+            $game->advanceTo($evening);
+            foreach ($game->bands() as $band) {
+                $view = new BandView($band, $game->world(), $game->balance(), $game->clock()->day());
+                $info = PublicInfo::of($game->world());
+                foreach ((new OrderAdvisor())->advise($view, $info, [], $evening, SeededRandom::fromSeed($evening)) as $idea) {
+                    $style = $styles[$idea->kind->value] ?? null;
+                    $bot = $style?->order($view, $info, SeededRandom::fromSeed($evening));
+                    // Бот выбирает и по другим приметам: сравниваем, когда он взялся за то же дело.
+                    if (null !== $bot && $bot->steps[0]->action === $idea->steps[0]->action) {
+                        self::assertEquals($bot->steps, $idea->steps, "{$idea->kind->value}, дружина {$band->id()}, тик {$evening}");
+                        $compared[$idea->kind->value] = true;
+                    }
+                }
+            }
+        }
+        self::assertCount(3, $compared);
+    }
+
     /**
      * @param list<Sighting> $seen
      *
