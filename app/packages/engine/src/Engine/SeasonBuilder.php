@@ -78,13 +78,16 @@ final class SeasonBuilder
 {
     private const BOT_SEED_FACTOR = 7;
 
-    /** @param array<int, BotStyle> $bots id дружины → стиль бота; остальные дружины — игроков */
-    public static function build(Balance $balance, int $seed, array $bots = []): Game
+    /**
+     * @param array<int, BotStyle> $bots    id дружины → стиль бота; остальные дружины — игроков
+     * @param array<int, string>   $princes id дружины игрока → имя его князя
+     */
+    public static function build(Balance $balance, int $seed, array $bots = [], array $princes = []): Game
     {
         $random = SeededRandom::fromSeed($seed);
         $world = (new WorldGenerator($balance))->generate($random);
         $newcomers = new Newcomers($random);
-        $bands = (new Muster($balance, $newcomers, new Reveal($balance, $world, new Market($balance))))->gather($world);
+        $bands = (new Muster($balance, $newcomers, new Reveal($balance, $world, new Market($balance))))->gather($world, $princes);
 
         // У ботов свой случай от зерна сезона (правило 23).
         $botRandom = SeededRandom::fromSeed($seed * self::BOT_SEED_FACTOR + 1);

@@ -27,12 +27,16 @@ final readonly class Muster
     ) {
     }
 
-    /** @return list<Band> по одной на каждый старт, id — номер старта */
-    public function gather(World $world): array
+    /**
+     * @param array<int, string> $princes id дружины → имя князя-игрока; у остальных — князья из списка
+     *
+     * @return list<Band> по одной на каждый старт, id — номер старта
+     */
+    public function gather(World $world, array $princes = []): array
     {
         $bands = [];
         foreach ($world->starts() as $id => $start) {
-            $bands[] = new Band($id, self::PRINCES[$id], $start, $this->balance->startSilver);
+            $bands[] = new Band($id, $princes[$id] ?? self::PRINCES[$id], $start, $this->balance->startSilver);
         }
         foreach ($bands as $band) {
             for ($i = 0; $i < $this->balance->startPeople; ++$i) {

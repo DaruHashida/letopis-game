@@ -7,6 +7,8 @@ namespace Poka\Engine\Engine;
 use Poka\Engine\Band\Band;
 use Poka\Engine\Band\Newcomers;
 use Poka\Engine\Band\Person;
+use Poka\Engine\Bot\BandView;
+use Poka\Engine\Bot\BotKit;
 use Poka\Engine\Bot\Bots;
 use Poka\Engine\Decision\Motive;
 use Poka\Engine\Event\EventLog;
@@ -120,6 +122,12 @@ final class Game
         }
 
         return $order;
+    }
+
+    /** Первый наказ игрока, пока он не отдал своего; известных леса и деревни нет — null. */
+    public function firstOrder(Band $band): ?Order
+    {
+        return (new BotKit())->firstOrder(new BandView($band, $this->world, $this->balance, $this->clock->day()));
     }
 
     public function takeOrder(int $bandId): ?Order

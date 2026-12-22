@@ -46,8 +46,8 @@ final readonly class EveningPhase implements TickPhase
             if ($band->isOut()) {
                 continue;
             }
-            // Не отдали нового наказа — вчерашний начинается заново.
-            $order = $game->botOrder($band) ?? $game->takeOrder($band->id()) ?? $band->plan()?->order;
+            // Не отдали нового наказа — вчерашний начинается заново; у игрока, что не отдал ни одного, — первый наказ.
+            $order = $game->botOrder($band) ?? $game->takeOrder($band->id()) ?? $band->plan()->order ?? $game->firstOrder($band);
             if (null !== $order) {
                 $band->follow(new PlanCursor($order, $ctx->tick));
             }

@@ -17,7 +17,7 @@ use Poka\Engine\World\DistanceBand;
 use Poka\Engine\World\Terrain;
 
 /**
- * Общие приёмы ботов из правила 23: ремесло, поиск столицы, засадный план.
+ * Общие приёмы ботов из правила 23: ремесло, поиск столицы, засадный план; и первый наказ игрока из ТЗ.
  */
 final readonly class BotKit
 {
@@ -168,6 +168,24 @@ final readonly class BotKit
         [$before, $after] = $hire > 1 ? [Deadline::Noon, Deadline::Evening] : [Deadline::Evening, Deadline::Morning];
 
         return new Order($nrav, [$post($before), ...$hireStep, $post($after)]);
+    }
+
+    /**
+     * Первый наказ игрока, пока своего нет: ближний лес — промышлять, ближняя деревня — продать; нрав «твёрдо».
+     */
+    public function firstOrder(BandView $me): ?Order
+    {
+        $steps = [];
+        $forest = $this->nearest($me, $this->forests($me));
+        if (null !== $forest) {
+            $steps[] = new OrderStep(StepTarget::place($forest), Action::Hunt);
+        }
+        $village = $this->nearest($me, $this->villages($me));
+        if (null !== $village) {
+            $steps[] = new OrderStep(StepTarget::place($village), Action::Sell);
+        }
+
+        return [] === $steps ? null : new Order(Nrav::Firm, $steps);
     }
 
     /** @return list<Cell> известные леса, не выбитые и не гиблые */
