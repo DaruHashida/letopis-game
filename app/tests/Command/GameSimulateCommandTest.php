@@ -18,8 +18,8 @@ final class GameSimulateCommandTest extends TestCase
         $tester = new CommandTester(new GameSimulateCommand());
 
         self::assertSame(Command::SUCCESS, $tester->execute(['--seed' => '46']));
-        self::assertStringContainsString('победила дружина 2', $tester->getDisplay());
-        self::assertStringContainsString('осадник', $tester->getDisplay());
+        self::assertStringContainsString('победила дружина 0', $tester->getDisplay());
+        self::assertStringContainsString('терпеливый', $tester->getDisplay());
     }
 
     #[TestDox('game:simulate --seasons печатает победы по стилям, находку столицы и профиль тика')]

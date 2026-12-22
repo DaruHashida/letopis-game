@@ -21,11 +21,14 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand('game:simulate', 'Прогоняет сезон ботов по сиду или много сезонов подряд с таблицей побед')]
 final class GameSimulateCommand extends Command
 {
+    /** Мир сезона N — от сида 5000 + N, места ботов — по жребию от N, как в progon.py: иначе места связаны с картой. */
+    private const WORLD_SEED = 5000;
+
     protected function configure(): void
     {
         $this
-            ->addOption('seed', null, InputOption::VALUE_REQUIRED, 'Сид мира', '46')
-            ->addOption('seasons', null, InputOption::VALUE_REQUIRED, 'Сколько сезонов прогнать, с сидами от 0');
+            ->addOption('seed', null, InputOption::VALUE_REQUIRED, 'Номер сезона', '46')
+            ->addOption('seasons', null, InputOption::VALUE_REQUIRED, 'Сколько сезонов прогнать, с номерами от 0');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -34,7 +37,7 @@ final class GameSimulateCommand extends Command
         $seed = filter_var($input->getOption('seed'), \FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
         $seasons = null === $input->getOption('seasons') ? null : filter_var($input->getOption('seasons'), \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         if (false === $seed || false === $seasons) {
-            $io->error('Сид — целое число не меньше 0, сезонов — не меньше 1.');
+            $io->error('Номер сезона — целое число не меньше 0, сезонов — не меньше 1.');
 
             return Command::INVALID;
         }
@@ -46,7 +49,7 @@ final class GameSimulateCommand extends Command
     {
         $balance = new Balance();
         $bots = self::bots($seed);
-        $game = SeasonBuilder::build($balance, $seed, $bots);
+        $game = SeasonBuilder::build($balance, self::WORLD_SEED + $seed, $bots);
         $started = hrtime(true);
         $rows = [];
         for ($day = 1; $day <= $balance->days; ++$day) {
@@ -65,12 +68,12 @@ final class GameSimulateCommand extends Command
                 round($band->silver(), 1),
             ], $game->bands()),
         );
-        $io->success(\sprintf('Сид %d: %d суток за %.2f с, победила дружина %d.', $seed, $balance->days, $seconds, $game->winner()->id()));
+        $io->success(\sprintf('Сезон %d: %d суток за %.2f с, победила дружина %d.', $seed, $balance->days, $seconds, $game->winner()->id()));
 
         return Command::SUCCESS;
     }
 
-    /** Сезоны с сидами 0…N−1: победы по стилям, находка столицы, скорость и профиль тика. */
+    /** Сезоны 0…N−1: победы по стилям, находка столицы, скорость и профиль тика. */
     private function many(SymfonyStyle $io, int $seasons): int
     {
         $balance = new Balance();
@@ -81,7 +84,7 @@ final class GameSimulateCommand extends Command
         $io->progressStart($seasons);
         for ($seed = 0; $seed < $seasons; ++$seed) {
             $bots = self::bots($seed);
-            $game = SeasonBuilder::build($balance, $seed, $bots);
+            $game = SeasonBuilder::build($balance, self::WORLD_SEED + $seed, $bots);
             $this->play($game, $balance, $evening, $other);
             ++$wins[$bots[$game->winner()->id()]->name()];
             $found += (int) $game->world()->capital()->isFound();
@@ -143,7 +146,7 @@ final class GameSimulateCommand extends Command
         return [\sprintf('%.3f', array_sum($ms) / max(1, \count($ms))), \sprintf('%.3f', [] === $ms ? 0.0 : max($ms))];
     }
 
-    /** @return array<int, BotStyle> все места — боты, рассаженные по жребию от сида */
+    /** @return array<int, BotStyle> все места — боты, рассаженные по жребию от номера сезона */
     private static function bots(int $seed): array
     {
         return SeededRandom::fromSeed($seed)->shuffle(BotStyles::all());

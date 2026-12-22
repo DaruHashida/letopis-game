@@ -30,9 +30,12 @@ use Poka\Engine\Random\SeededRandom;
  */
 final class SeasonDump
 {
+    /** Мир сезона s — от сида 5000 + s, места — по жребию от s, как в progon.py: иначе места связаны с картой. */
+    private const WORLD_SEED = 5000;
+
     public static function ofSeed(int $seed): string
     {
-        $game = SeasonBuilder::build(new Balance(), $seed);
+        $game = SeasonBuilder::build(new Balance(), self::WORLD_SEED + $seed);
         $events = [];
         foreach (self::orders($seed) as $tick => $orders) {
             array_push($events, ...$game->advanceTo($tick));
@@ -53,7 +56,7 @@ final class SeasonDump
             static fn (BotStyle $style): BotStyle => new OrderRecorder($style, $given),
             SeededRandom::fromSeed($seed)->shuffle(BotStyles::all()),
         );
-        $game = SeasonBuilder::build(new Balance(), $seed, $bots);
+        $game = SeasonBuilder::build(new Balance(), self::WORLD_SEED + $seed, $bots);
         $lines = [];
         $events = [];
         // Наказы отдают в 21:00 — в первом тике каждых суток.
