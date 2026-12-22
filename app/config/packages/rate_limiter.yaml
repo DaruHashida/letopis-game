@@ -16,17 +16,15 @@ framework:
             limit: 20
             interval: '1 minute'
             cache_pool: cache.limits
+        # Сообщения и нажатия одного игрока: живому хватит с запасом, а бесконечный поток не дойдёт до базы.
+        player_commands:
+            policy: sliding_window
+            limit: 30
+            interval: '1 minute'
+            cache_pool: cache.limits
 
     cache:
         pools:
             cache.limits:
                 adapter: cache.adapter.redis
                 provider: '%env(REDIS_URL)%'
-
-when@test:
-    framework:
-        cache:
-            pools:
-                cache.limits:
-                    adapter: cache.adapter.array
-                    provider: ~

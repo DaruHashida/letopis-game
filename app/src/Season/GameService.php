@@ -26,6 +26,8 @@ use App\Order\Dialog\OrderDialog;
 use App\Order\IdeaCards;
 use App\Order\OrderCodec;
 use App\Outbox\SendTelegram;
+use App\Telegram\CallbackHandler;
+use App\Telegram\Keyboard;
 use Doctrine\ORM\EntityManagerInterface;
 use Poka\Engine\Bot\BandView;
 use Poka\Engine\Bot\OrderAdvisor;
@@ -222,7 +224,7 @@ final readonly class GameService
             $text = ReleaseText::report($report);
             $this->em->persist(new Report($season, $band, $tick, $kind, $text));
             if (null !== $band->player()) {
-                $outbox[] = $this->outbox($band->player()->chatId(), $text);
+                $outbox[] = $this->outbox($band->player()->chatId(), $text, new Keyboard(CallbackHandler::REPORT_BUTTONS));
                 if (self::EVENING === $kind && !$game->band($band->number())->isEmpty()) {
                     $outbox[] = $this->ideas($season, $band, $game, $history, $tick);
                 }
@@ -258,10 +260,8 @@ final readonly class GameService
             $this->clock->now(),
         );
         $screen = (new IdeasStage())->screen(new DialogContext($draft, $game, $engine, new Places($game, $history)));
-        $message = new OutboxMessage($band->player()?->chatId() ?? throw new \LogicException('Замыслы — только людям.'), $screen->text, $screen->keyboard($draft->revision())->toArray(), $this->clock->now());
-        $this->em->persist($message);
 
-        return $message;
+        return $this->outbox($band->player()?->chatId() ?? throw new \LogicException('Замыслы — только людям.'), $screen->text, $screen->keyboard($draft->revision()));
     }
 
     /**
@@ -297,9 +297,9 @@ final readonly class GameService
         return $outbox;
     }
 
-    private function outbox(int $chatId, string $text): OutboxMessage
+    private function outbox(int $chatId, string $text, ?Keyboard $keyboard = null): OutboxMessage
     {
-        $message = new OutboxMessage($chatId, $text, null, $this->clock->now());
+        $message = new OutboxMessage($chatId, $text, $keyboard?->toArray(), $this->clock->now());
         $this->em->persist($message);
 
         return $message;

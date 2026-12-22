@@ -8,6 +8,8 @@ use App\Command\BotPollCommand;
 use App\Command\BotWebhookCommand;
 use App\Order\Dialog\OrderDialog;
 use App\Recruitment\Recruitment;
+use App\Season\HistoryRepository;
+use App\Season\PlayerInfo;
 use App\Telegram\BotApiException;
 use App\Telegram\CallbackHandler;
 use App\Telegram\FallbackHandler;
@@ -21,6 +23,8 @@ use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 
 final class BotCommandsTest extends TestCase
 {
@@ -82,8 +86,9 @@ final class BotCommandsTest extends TestCase
     {
         // Кнопок в этих обновлениях нет: обработчику нажатий база не понадобится.
         $em = self::createStub(EntityManagerInterface::class);
-        $callbacks = new CallbackHandler($api, new Recruitment($em), new OrderDialog($em, $api, new MockClock()));
-        $router = new UpdateRouter([new FallbackHandler($api)], $callbacks, new NullLogger());
+        $callbacks = new CallbackHandler($api, new Recruitment($em), new OrderDialog($em, $api, new MockClock()), new PlayerInfo($em, new HistoryRepository($em->getConnection())));
+        $limits = new RateLimiterFactory(['id' => 'player', 'policy' => 'no_limit'], new InMemoryStorage());
+        $router = new UpdateRouter([new FallbackHandler($api)], $callbacks, $api, $limits, new NullLogger());
 
         return new CommandTester(new BotPollCommand($api, $router));
     }

@@ -13,6 +13,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 #[Group('integration')]
 final class WebhookTest extends WebTestCase
@@ -47,6 +48,30 @@ final class WebhookTest extends WebTestCase
 
         self::assertStringContainsString('/join Всеволод', $api->sent()[0][1] ?? '');
         self::assertStringStartsWith('Князь Всеволод записан', $api->sent()[1][1] ?? '');
+    }
+
+    #[TestDox('/help и /rules — справка и правила')]
+    public function testHelpAndRules(): void
+    {
+        [$client, $api] = self::bot();
+
+        self::post($client, self::update('/help'));
+        self::post($client, self::update('/rules'));
+
+        self::assertStringContainsString('/наказ лес у Березника', $api->sent()[0][1] ?? '');
+        self::assertStringContainsString('Что можно делать и где', $api->sent()[1][1] ?? '');
+    }
+
+    #[TestDox('Больше 30 сообщений в минуту от одного игрока — лишние не разбираются')]
+    public function testPlayerRateLimit(): void
+    {
+        [$client, $api] = self::bot();
+
+        for ($i = 0; $i < 31; ++$i) {
+            self::post($client, self::update('/help'));
+        }
+
+        self::assertCount(30, $api->sent());
     }
 
     #[TestDox('Кнопка «Записаться в сезон» под приветствием: бот спрашивает имя князя')]
@@ -138,6 +163,9 @@ final class WebhookTest extends WebTestCase
         $client = self::createClient();
         $client->disableReboot();
         self::em()->getConnection()->executeStatement('TRUNCATE game, player RESTART IDENTITY CASCADE');
+        $limits = self::getContainer()->get('limiter.player_commands');
+        self::assertInstanceOf(RateLimiterFactoryInterface::class, $limits);
+        $limits->create('42')->reset();
         self::getContainer()->set(BotApi::class, $api);
 
         return [$client, $api];

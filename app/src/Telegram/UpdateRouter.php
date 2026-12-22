@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Telegram;
 
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 final readonly class UpdateRouter
 {
@@ -14,6 +16,9 @@ final readonly class UpdateRouter
         #[AutowireIterator(UpdateHandler::class)]
         private iterable $handlers,
         private CallbackHandler $callbacks,
+        private BotApi $botApi,
+        #[Autowire(service: 'limiter.player_commands')]
+        private RateLimiterFactoryInterface $limits,
         private LoggerInterface $logger,
     ) {
     }
@@ -25,6 +30,14 @@ final readonly class UpdateRouter
         $callback = CallbackQuery::fromUpdate($update);
 
         try {
+            $userId = $callback->userId ?? $message?->userId;
+            if (null !== $userId && !$this->limits->create((string) $userId)->consume()->isAccepted()) {
+                if (null !== $callback) {
+                    $this->botApi->answerCallbackQuery($callback->id, 'Не так часто: воевода не поспевает');
+                }
+
+                return;
+            }
             if (null !== $callback) {
                 $this->callbacks->handle($callback);
 

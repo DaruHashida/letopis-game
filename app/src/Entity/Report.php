@@ -37,4 +37,9 @@ class Report
         private string $text,
     ) {
     }
+
+    public function text(): string
+    {
+        return $this->text;
+    }
 }
