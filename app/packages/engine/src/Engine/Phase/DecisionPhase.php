@@ -19,7 +19,7 @@ final readonly class DecisionPhase implements TickPhase
     {
         foreach ($ctx->game->bands() as $band) {
             if (!$band->isEmpty() && !$band->isMoving()) {
-                $ctx->decide($band->id(), $this->voevoda->decide($band, $ctx));
+                $this->voevoda->decide($band, $ctx);
             }
         }
     }

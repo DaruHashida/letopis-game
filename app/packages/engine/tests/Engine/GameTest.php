@@ -8,14 +8,19 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Poka\Engine\Band\Activity;
 use Poka\Engine\Band\Band;
+use Poka\Engine\Band\CellSigns;
 use Poka\Engine\Band\GlorySource;
+use Poka\Engine\Decision\Motive;
 use Poka\Engine\Engine\Balance;
+use Poka\Engine\Engine\BandTrace;
 use Poka\Engine\Engine\SeasonBuilder;
 use Poka\Engine\Event\Type\Announced;
 use Poka\Engine\Event\Type\HintSpoken;
 use Poka\Engine\Event\Type\MytDay;
 use Poka\Engine\Geometry\Cell;
+use Poka\Engine\Geometry\Side;
 use Poka\Engine\Order\Action;
+use Poka\Engine\Order\Deadline;
 use Poka\Engine\Order\InvalidOrder;
 use Poka\Engine\Order\Nrav;
 use Poka\Engine\Order\Order;
@@ -25,6 +30,7 @@ use Poka\Engine\Rules\Economy\MytCollector;
 use Poka\Engine\Tests\Support\Arena;
 use Poka\Engine\Tests\Support\Scenario;
 use Poka\Engine\World\OldTimersWords;
+use Poka\Engine\World\Terrain;
 
 /** Правила 02, 17 и 22: порядок тика, мыт, итог сезона. */
 final class GameTest extends TestCase
@@ -39,6 +45,33 @@ final class GameTest extends TestCase
         self::assertSame(2016, $game->clock()->tick());
         self::assertNotEmpty($events);
         self::assertSame([], $game->advanceTo(10_000));
+    }
+
+    #[TestDox('Журнал тиков: по строке на дружину в конце тика — занятие, куда разведывают, правило воеводы и шаг наказа')]
+    public function testTraceRecordsEveryBandEveryTick(): void
+    {
+        $world = Scenario::world(array_fill(0, 5, 'WFFFFFFFFFFF'));
+        $band = Scenario::band(new Cell(0, 0), 100, 100);
+        foreach ([[0, 0, Terrain::Forest], [1, 0, Terrain::Field], [0, 1, Terrain::Field], [1, 1, Terrain::Field]] as [$x, $y, $terrain]) {
+            $band->knowledge()->learnTerrain(new Cell($x, $y), $terrain, 0);
+        }
+        $band->knowledge()->visit(new Cell(0, 0), new CellSigns(false, false, false));
+        $game = Arena::game($world, [$band], tick: 0);
+        $game->submitOrder(0, new Order(Nrav::Quiet, [
+            new OrderStep(StepTarget::place(new Cell(0, 0)), Action::Hunt, Deadline::Morning),
+            new OrderStep(StepTarget::side(Side::East), Action::Explore),
+        ]));
+        $game->advanceTo(70);
+        $trace = $game->drainTrace();
+
+        self::assertCount(70, $trace);
+        self::assertEquals(new BandTrace(0, 0, Activity::Hunting, null, new Cell(0, 0), ['А', 'Б'], false, true, Motive::Order, 0), $trace[0]);
+        $first = array_key_first(array_filter($trace, static fn (BandTrace $row): bool => Activity::Exploring === $row->activity));
+        self::assertNotNull($first);
+        $scouting = $trace[$first];
+        self::assertSame([Side::East, Motive::Order, 1], [$scouting->scouting, $scouting->motive, $scouting->step]);
+        self::assertNull(($trace[$first + 1] ?? null)?->motive, 'в пути не решают');
+        self::assertSame([], $game->drainTrace(), 'забранное не повторяется');
     }
 
     #[TestDox('Наказ вступает в силу в 21:00; не отдали нового — вчерашний начинается заново')]
@@ -142,7 +175,7 @@ final class GameTest extends TestCase
         $second->glory()->earn(GlorySource::Victories, 1200);
         $first->changeSilver(40);
         $second->changeSilver(60);
-        $second->knowledge()->visit(new Cell(1, 0), new \Poka\Engine\Band\CellSigns(false, false, false));
+        $second->knowledge()->visit(new Cell(1, 0), new CellSigns(false, false, false));
         $game = Arena::game($world, [$first, $second]);
         self::assertSame($second, $game->winner(), 'столица не найдена: у второй больше клеток');
 

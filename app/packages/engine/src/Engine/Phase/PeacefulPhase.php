@@ -56,7 +56,7 @@ final readonly class PeacefulPhase implements TickPhase
             if ($intent instanceof MoveIntent) {
                 $next = $intent->next();
                 $band->setOut(Transit::step($next, $this->world->terrain($next), $band->gait()));
-                $band->busyWith($intent->activity);
+                $band->busyWith($intent->activity, $intent->side);
             } elseif ($intent instanceof StayIntent) {
                 $band->busyWith($intent->activity);
                 $this->stay($band, $intent->activity, $ctx);

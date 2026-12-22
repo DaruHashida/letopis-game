@@ -14,12 +14,15 @@ final readonly class TickRunner
     {
     }
 
-    public function tick(Game $game): void
+    /** @return TickContext что было на этом тике */
+    public function tick(Game $game): TickContext
     {
         $ctx = new TickContext($game);
         foreach ($this->phases as $phase) {
             $phase->run($ctx);
         }
         $game->clock()->next();
+
+        return $ctx;
     }
 }

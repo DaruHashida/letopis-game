@@ -9,6 +9,7 @@ use Poka\Engine\Band\Band;
 use Poka\Engine\Decision\HoldRoutine;
 use Poka\Engine\Decision\Intent\Intent;
 use Poka\Engine\Decision\Intent\StayIntent;
+use Poka\Engine\Decision\Motive;
 use Poka\Engine\Decision\Routines;
 use Poka\Engine\Engine\TickContext;
 
@@ -28,5 +29,10 @@ final readonly class AfterOrder implements DecisionRule
         }
 
         return $this->routines->camp($band) ?? new StayIntent(Activity::Standing);
+    }
+
+    public function motive(): Motive
+    {
+        return Motive::AfterOrder;
     }
 }

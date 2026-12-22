@@ -6,6 +6,7 @@ namespace Poka\Engine\Engine;
 
 use Poka\Engine\Band\Band;
 use Poka\Engine\Decision\Intent\Intent;
+use Poka\Engine\Decision\Motive;
 
 /**
  * Что живёт один тик: кто вошёл в клетку, кто сидел в засаде, кто кого видит, решения и кто уже бился.
@@ -25,6 +26,9 @@ final class TickContext
 
     /** @var array<int, Intent> по id, в порядке решений */
     private array $intents = [];
+
+    /** @var array<int, Motive> по id */
+    private array $motives = [];
 
     /** @var array<int, true> */
     private array $engaged = [];
@@ -74,9 +78,16 @@ final class TickContext
         return array_map($this->game->band(...), $this->visible[$band->id()] ?? []);
     }
 
-    public function decide(int $bandId, Intent $intent): void
+    public function decide(int $bandId, Intent $intent, Motive $motive): void
     {
         $this->intents[$bandId] = $intent;
+        $this->motives[$bandId] = $motive;
+    }
+
+    /** Какое правило воеводы решило этот тик; null — дружина не решала: в пути или пуста. */
+    public function motiveOf(int $bandId): ?Motive
+    {
+        return $this->motives[$bandId] ?? null;
     }
 
     public function intentOf(int $bandId): ?Intent

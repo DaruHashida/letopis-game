@@ -6,6 +6,7 @@ namespace Poka\Engine\Band;
 
 use Poka\Engine\Engine\Balance;
 use Poka\Engine\Geometry\Cell;
+use Poka\Engine\Geometry\Side;
 use Poka\Engine\Order\Gait;
 use Poka\Engine\Order\Nrav;
 use Poka\Engine\Order\PlanCursor;
@@ -25,6 +26,7 @@ final class Band
     private Nrav $nrav = Nrav::Quiet;
     private ?PlanCursor $plan = null;
     private Activity $activity = Activity::Standing;
+    private ?Side $scouting = null;
     private ?int $wallWork = null;
     private ?Cell $siegeCell = null;
     private int $siegeSince = 0;
@@ -241,9 +243,16 @@ final class Band
         return $this->activity;
     }
 
-    public function busyWith(Activity $activity): void
+    /** @param ?Side $scouting куда разведывают — только при разведке */
+    public function busyWith(Activity $activity, ?Side $scouting = null): void
     {
         $this->activity = $activity;
+        $this->scouting = $scouting;
+    }
+
+    public function scouting(): ?Side
+    {
+        return $this->scouting;
     }
 
     /** Сколько тиков осталось до готового венца; null — стену не строят. */
@@ -394,6 +403,7 @@ final class Band
         $this->hidden = false;
         $this->wallWork = null;
         $this->activity = $forever ? Activity::Out : $activity;
+        $this->scouting = null;
         $this->out = $forever;
         $this->awaitsRespawn = !$forever;
     }
@@ -408,6 +418,7 @@ final class Band
         $this->grace = true;
         $this->awaitsRespawn = false;
         $this->activity = Activity::Standing;
+        $this->scouting = null;
     }
 
     private function totalHealth(): float

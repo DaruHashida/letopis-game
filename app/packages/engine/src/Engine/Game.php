@@ -6,7 +6,9 @@ namespace Poka\Engine\Engine;
 
 use Poka\Engine\Band\Band;
 use Poka\Engine\Band\Newcomers;
+use Poka\Engine\Band\Person;
 use Poka\Engine\Bot\Bots;
+use Poka\Engine\Decision\Motive;
 use Poka\Engine\Event\EventLog;
 use Poka\Engine\Event\GameEvent;
 use Poka\Engine\Order\InvalidOrder;
@@ -22,6 +24,9 @@ final class Game
 {
     /** @var array<int, Order> id дружины → наказ, что вступит в силу в ближайшие 21:00 */
     private array $pending = [];
+
+    /** @var list<BandTrace> */
+    private array $trace = [];
 
     /** @param list<Band> $bands по id, id — номер в списке */
     public function __construct(
@@ -130,10 +135,19 @@ final class Game
     {
         $tick = min($tick, $this->balance->seasonTicks());
         while ($this->clock->tick() < $tick) {
-            $this->runner->tick($this);
+            $this->record($this->runner->tick($this));
         }
 
         return $this->events->drain();
+    }
+
+    /** @return list<BandTrace> дружины в конце каждого пройденного тика, с прошлого раза */
+    public function drainTrace(): array
+    {
+        $trace = $this->trace;
+        $this->trace = [];
+
+        return $trace;
     }
 
     public function isOver(): bool
@@ -153,6 +167,26 @@ final class Game
         }
 
         return $best;
+    }
+
+    private function record(TickContext $ctx): void
+    {
+        $holder = $this->world->capital()->holderId();
+        foreach ($this->bands as $band) {
+            $motive = $ctx->motiveOf($band->id());
+            $this->trace[] = new BandTrace(
+                $ctx->tick,
+                $band->id(),
+                $band->activity(),
+                $band->scouting(),
+                $band->pos(),
+                array_map(static fn (Person $person): string => $person->name(), $band->people()),
+                $holder === $band->id(),
+                $band->isStealthy(),
+                $motive,
+                Motive::Order === $motive ? $band->plan()?->index() : null,
+            );
+        }
     }
 
     /** @return array{int, float} */
