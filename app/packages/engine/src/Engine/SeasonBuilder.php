@@ -104,7 +104,7 @@ final class SeasonBuilder
         $events = new EventLog();
         $runner = self::runner($balance, $world, $random, $newcomers, new Reveal($balance, $world, $market), $market, $events);
 
-        return new Game($balance, $world, $bands, new Clock($balance, $tick), $random, $events, $runner, new OrderValidator(), $bots);
+        return new Game($balance, $world, $bands, new Clock($balance, $tick), $random, $events, $runner, new OrderValidator(), $newcomers, $bots);
     }
 
     private static function runner(Balance $balance, World $world, RandomSource $random, Newcomers $newcomers, Reveal $reveal, Market $market, EventLog $events): TickRunner

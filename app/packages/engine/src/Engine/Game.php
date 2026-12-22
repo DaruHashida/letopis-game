@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Poka\Engine\Engine;
 
 use Poka\Engine\Band\Band;
+use Poka\Engine\Band\Newcomers;
 use Poka\Engine\Bot\Bots;
 use Poka\Engine\Event\EventLog;
 use Poka\Engine\Event\GameEvent;
@@ -32,6 +33,7 @@ final class Game
         private readonly EventLog $events,
         private readonly TickRunner $runner,
         private readonly OrderValidator $validator,
+        private readonly Newcomers $newcomers,
         private readonly ?Bots $bots = null,
     ) {
     }
@@ -65,6 +67,23 @@ final class Game
     public function random(): RandomSource
     {
         return $this->random;
+    }
+
+    /** Те, кто приходит в дружины: снимок сезона хранит, чьи имена уже заняты. */
+    public function newcomers(): Newcomers
+    {
+        return $this->newcomers;
+    }
+
+    public function bots(): ?Bots
+    {
+        return $this->bots;
+    }
+
+    /** @return array<int, Order> id дружины → наказ, что ещё не вступил в силу */
+    public function pendingOrders(): array
+    {
+        return $this->pending;
     }
 
     public function events(): EventLog
