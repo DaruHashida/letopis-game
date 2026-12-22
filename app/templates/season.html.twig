@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Пока ты спал — сезон {{ id }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#14120f;--pan:#1d1a15;--line:#2f2a22;--ink:#ece2cc;--dim:#a99c84;--acc:#e08a2e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "PT Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Alegreya,Georgia,serif;font-weight:700;line-height:1.1;margin:0}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{max-width:1240px;margin:0 auto;padding:20px 16px 8px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+header h1{font-size:clamp(30px,5vw,46px)}
+header p{margin:0;color:var(--dim);max-width:62ch}
+#clock{font-family:Alegreya,Georgia,serif;font-size:26px;color:var(--acc);white-space:nowrap}
+main{max-width:1240px;margin:0 auto;padding:8px 16px 24px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+#board{position:relative;background:#000;border:1px solid var(--line);aspect-ratio:1/1;width:100%}
+#board p{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center;color:var(--dim)}
+#cv{display:block;width:100%;height:100%}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.ctl button,.ctl select{min-height:44px;padding:0 16px;background:var(--pan);border:1px solid var(--line);border-radius:6px;cursor:pointer}
+.ctl button.on{background:var(--acc);color:#1b1206;border-color:var(--acc);font-weight:700}
+#seek{flex:1 1 220px;accent-color:var(--acc);min-height:44px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;color:var(--dim);font-size:14px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+aside{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.card h2{font-size:22px;margin-bottom:8px}
+#bands{display:grid;gap:6px}
+.band{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 6px;border-radius:6px;cursor:pointer;border:1px solid transparent}
+.band.sel{border-color:var(--acc)}
+.band i{width:14px;height:14px;border-radius:50%;background:var(--c)}
+.band em{font-style:normal;color:var(--acc);font-weight:700;white-space:nowrap}
+.band small{grid-column:2/4;color:var(--dim);font-size:14px}
+#capLine{color:var(--dim);margin:-4px 0 8px}
+#chron{max-width:1240px;margin:0 auto;padding:0 16px 40px}
+#chron h2{font-size:32px;margin:8px 0 6px}
+.note{color:var(--dim);margin:0 0 10px;max-width:70ch}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.cols h3{font-size:22px;margin:0 0 4px}
+.cols .sub{color:var(--dim);font-size:14px;margin:0 0 10px}
+.feed{display:grid;gap:12px;max-height:640px;overflow:auto;padding-right:4px}
+.post{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:12px 14px;white-space:pre-line;line-height:1.45}
+.post b{display:block;font-family:Alegreya,Georgia,serif;font-size:18px;color:var(--acc);margin-bottom:6px}
+.post.letter{background:#211c14;border-color:#3a3024}
+.post.new{outline:2px solid var(--acc)}
+.post .sk{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;white-space:pre;overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Пока ты спал</h1>
+    <p id="intro">Сезон {{ id }}. Каждый вечер князь даёт наказ на сутки — до трёх шагов «куда → что делать → до какого часа» — и нрав.</p>
+  </div>
+  <div id="clock">Загружаю сезон…</div>
+</header>
+<main>
+<section>
+  <div id="board"><canvas id="cv"></canvas><p id="closed" hidden></p></div>
+  <div id="player" hidden>
+    <div class="ctl">
+      <button id="play">▶ Пуск</button>
+      <select id="speed" aria-label="Скорость">
+        <option value="1">1 час за секунду</option>
+        <option value="3" selected>3 часа за секунду</option>
+        <option value="8">8 часов за секунду</option>
+      </select>
+      <input id="seek" type="range" min="0" max="0" value="0" aria-label="Время сезона">
+    </div>
+    <div class="ctl" id="views" role="group" aria-label="Чьими глазами смотреть"></div>
+    <div class="legend">
+      <span style="--c:#3b382c">поле</span><span style="--c:#25402a">лес</span><span style="--c:#24394a">болото</span>
+      <span style="--c:#5b5750">горы</span><span style="--c:#7a6248">старая дорога</span><span style="--c:#a2743b">деревня</span>
+      <span style="--c:#d4a84a">столица</span><span style="--c:#b3261e">гиблое место</span><span style="--c:#000">не изведано</span>
+    </div>
+    <p class="legend" style="margin-top:6px">Жёлтая монета у деревни — торговое село. Пунктирный круг — дружина в засаде. Число в круге — сколько в дружине людей.</p>
+  </div>
+</section>
+<aside>
+  <div class="card"><h2 id="ownerLine">Столица не найдена</h2><p id="capLine"></p><div id="bands"></div></div>
+</aside>
+</main>
+<section id="chron" hidden>
+  <h2>Летопись</h2>
+  <p class="note">Общая летопись выходит в канал, донесения воеводы — в личку от бота. Выпуски — в 8:00, 14:00 и 20:00; сверху — свежие.</p>
+  <div class="cols">
+    <div><h3>Канал «Летопись»</h3><p class="sub">Видят все.</p><div class="feed" id="channel"></div></div>
+    <div><h3 id="repTitle">Донесения воеводы</h3><p class="sub" id="repSub">Выбери дружину справа от карты.</p><div class="feed" id="reports"></div></div>
+  </div>
+</section>
+<script>
+{
+const ID={{ id }};
+const COLORS=['#e8c547','#5fb3d9','#e0603c','#9ad06a','#c58be0','#f0a3b8','#53d1b6','#f2f2f2','#ff9f43','#8395a7','#c8d6e5','#feca57','#a3e635','#f472b6','#60a5fa','#fb923c'];
+const TC={F:'#3b382c',W:'#25402a',S:'#24394a',M:'#5b5750',R:'#7a6248',V:'#a2743b',C:'#d4a84a'};
+const STATUS={recruiting:'Идёт набор',running:'Сезон идёт',finished:'Сезон окончен'};
+let D,fi=0,playing=false,view=-1,sel=-1,acc=0,last=0,lastK='',MK=new Set(),KNOWN=[],KD=[],DANGER=new Map();
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const key=(x,y)=>x+','+y;
+
+// Сутки начинаются в 21:00, тик — десять минут.
+function when(t){const m=(1260+t*10)%1440;return `День ${Math.floor(t/D.ticks_per_day)+1}, ${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`}
+function knows(b,k,t){const v=KNOWN[b].get(k);return v!==undefined&&v<=t}
+function holder(f){return f[1].findIndex(b=>b[3])}
+
+function draw(){
+  if(!D)return;
+  const W=D.map.size,px=cv.clientWidth,dpr=window.devicePixelRatio||1;
+  cv.width=px*dpr;cv.height=px*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  const s=px/W,f=D.frames[fi],t=f[0],B=f[1];
+  ctx.fillStyle='#000';ctx.fillRect(0,0,px,px);
+  for(let y=0;y<W;y++)for(let x=0;x<W;x++){
+    const k=key(x,y);let ter=D.map.cells[y][x];
+    if(view>=0){
+      const capKnown=ter==='C'&&((D.capital_announced!==null&&t>=D.capital_announced)||knows(view,k,t));
+      if(!knows(view,k,t)&&!capKnown)continue;
+    }
+    ctx.fillStyle=TC[ter];ctx.fillRect(x*s,y*s,s-.5,s-.5);
+    if(ter==='V'){ctx.fillStyle='#f3d9a8';ctx.beginPath();ctx.moveTo(x*s+s*.2,y*s+s*.55);ctx.lineTo(x*s+s*.5,y*s+s*.22);ctx.lineTo(x*s+s*.8,y*s+s*.55);ctx.fill();ctx.fillRect(x*s+s*.3,y*s+s*.55,s*.4,s*.25);
+      if(MK.has(k)){ctx.fillStyle='#ffd23f';ctx.strokeStyle='#5a3d00';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x*s+s*.8,y*s+s*.22,Math.max(2.5,s*.17),0,7);ctx.fill();ctx.stroke()}}
+    if(ter==='C'){ctx.fillStyle='#3a2a10';for(const o of [.18,.42,.66])ctx.fillRect(x*s+s*o,y*s+s*.25,s*.16,s*.55);
+      ctx.strokeStyle=holder(f)>=0?'#ff4b3a':'#ffd77a';ctx.lineWidth=2;ctx.strokeRect(x*s-2,y*s-2,s+3,s+3)}
+    if(ter==='M'){ctx.fillStyle='#8d877d';ctx.beginPath();ctx.moveTo(x*s+s*.15,y*s+s*.8);ctx.lineTo(x*s+s*.5,y*s+s*.2);ctx.lineTo(x*s+s*.85,y*s+s*.8);ctx.fill()}
+  }
+  for(const {pos:[x,y]} of D.map.dangers){const k=key(x,y);
+    // Глазами дружины — только беды, о которых она знает к концу, и не раньше, чем узнала клетку.
+    if(view>=0&&!(KD[view].has(k)&&knows(view,k,t)))continue;
+    ctx.strokeStyle='#b3261e';ctx.lineWidth=Math.max(1.5,s*.12);
+    ctx.beginPath();ctx.moveTo(x*s+s*.25,y*s+s*.25);ctx.lineTo(x*s+s*.75,y*s+s*.75);ctx.moveTo(x*s+s*.75,y*s+s*.25);ctx.lineTo(x*s+s*.25,y*s+s*.75);ctx.stroke()}
+  const from=Math.max(0,fi-36);
+  B.forEach((b,i)=>{if(view>=0&&i!==view)return;if(!b[2])return;
+    ctx.strokeStyle=COLORS[i];ctx.globalAlpha=.45;ctx.lineWidth=Math.max(1.5,s*.14);ctx.beginPath();
+    for(let j=from;j<=fi;j++){const p=D.frames[j][1][i];const X=p[0]*s+s/2,Y=p[1]*s+s/2;j===from?ctx.moveTo(X,Y):ctx.lineTo(X,Y)}
+    ctx.stroke();ctx.globalAlpha=1});
+  B.forEach((b,i)=>{
+    if(!b[2])return;
+    const ambush=b[4]==='в засаде';
+    if(view>=0&&i!==view){const me=B[view];if(ambush||Math.max(Math.abs(me[0]-b[0]),Math.abs(me[1]-b[1]))>1)return}
+    const X=b[0]*s+s/2,Y=b[1]*s+s/2,r=Math.max(5,s*.42);
+    ctx.globalAlpha=ambush?.6:1;ctx.fillStyle=COLORS[i];ctx.strokeStyle=(i===sel)?'#fff':'#000';ctx.lineWidth=i===sel?3:1.5;
+    ctx.setLineDash(ambush?[3,3]:[]);ctx.beginPath();ctx.arc(X,Y,r,0,7);ctx.fill();ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+    ctx.fillStyle='#000';ctx.font=`700 ${Math.max(9,r*1.1)}px "PT Sans",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(b[2],X,Y+.5)});
+}
+
+function bandsList(rows){
+  $('bands').innerHTML=rows.map(({b,i,line})=>`<div class="band${i===sel?' sel':''}" data-i="${i}" style="--c:${COLORS[i]??'#888'}" role="button" tabindex="0">
+    <i></i><b>Дружина ${esc(b.name)} <span style="font-weight:400;color:var(--dim)">· ${b.player?'игрок':esc(b.style??'')}</span></b><em>${b.glory} славы</em>
+    <small>${esc(line)}</small></div>`).join('');
+}
+const post=(c,cls,i)=>{const [title,...rest]=c.text.split('\n');return `<article class="post ${cls}${i===0?' new':''}"><b>${esc(title)}</b>${esc(rest.join('\n').trim())}</article>`};
+
+function panel(){
+  const f=D.frames[fi],t=f[0],B=f[1],own=holder(f);
+  $('clock').textContent=when(t);
+  const found=D.capital_found!==null&&t>=D.capital_found;
+  $('ownerLine').textContent=own>=0?`Столицу держит дружина ${D.bands[own].name}`:(found?'Столица найдена, сейчас пуста':'Столица не найдена');
+  $('capLine').textContent='Слава — итог сезона.';
+  bandsList(D.bands.map((b,i)=>({b,i,line:B[i]&&B[i][2]?`${B[i][2]} чел. · ${B[i][4]}`:(B[i]?B[i][4]:'')})));
+  const ch=D.channel.filter(c=>c.tick<=t).reverse();
+  const k=ch.length+':'+sel+':'+(sel>=0?(D.reports[sel]||[]).filter(c=>c.tick<=t).length:0);
+  if(k===lastK)return;lastK=k;
+  $('channel').innerHTML=ch.map((c,i)=>post(c,'',i)).join('')||'<article class="post">Первый выпуск выйдет в 8:00.</article>';
+  if(sel<0){$('repTitle').textContent='Донесения воеводы';$('repSub').textContent='Выбери дружину справа от карты.';$('reports').innerHTML='';return}
+  const rs=(D.reports[sel]||[]).filter(c=>c.tick<=t).reverse();
+  $('repTitle').textContent=`Донесения дружины ${D.bands[sel].name}`;
+  $('repSub').textContent='Приходят в личку от бота. Только то, что знает своя дружина.';
+  $('reports').innerHTML=rs.map((c,i)=>post(c,'letter',i)).join('')||'<article class="post letter">Первое донесение придёт в 8:00.</article>';
+}
+function render(){draw();panel();$('seek').value=fi}
+function loop(ts){
+  if(!playing){last=0;return}
+  if(last){acc+=(ts-last)/1000*(+$('speed').value)*6;const n=Math.floor(acc);if(n){fi=Math.min(D.frames.length-1,fi+n);acc-=n;render()}}
+  last=ts;if(fi>=D.frames.length-1){playing=false;$('play').textContent='▶ Пуск';return}
+  requestAnimationFrame(loop)}
+
+// Пока сезон идёт, карта закрыта (ТЗ 8.1): показываем только дружины и славу.
+function waiting(g){
+  $('clock').textContent=`${STATUS[g.status]}${g.status==='running'?` · день ${g.day}`:''}`;
+  $('closed').hidden=false;$('closed').textContent=g.status==='recruiting'?'Сезон ещё набирает дружины.':'Карта откроется после конца сезона. Следите за летописью в канале.';
+  $('ownerLine').textContent=g.holder!==null?`Столицу держит дружина ${g.bands.find(b=>b.number===g.holder)?.name??''}`:'Дружины';
+  bandsList(g.bands.map((b,i)=>({b,i,line:b.out?'выбыла':(g.status==='recruiting'?'записалась':'')})));
+}
+fetch(`/api/v1/games/${ID}`).then(r=>{if(!r.ok)throw r;return r.json()}).then(g=>{
+  if(g.status!=='finished')return waiting(g);
+  return fetch(`/api/v1/games/${ID}/replay`).then(r=>{if(!r.ok)throw r;return r.json()}).then(d=>{
+    D=d;MK=new Set(D.map.villages.filter(v=>v.market).map(v=>key(...v.pos)));
+    KNOWN=D.bands.map((b,i)=>new Map((D.known[i]||[]).map(([x,y,t])=>[key(x,y),t])));
+    KD=D.bands.map((b,i)=>new Set((D.known_dangers[i]||[]).map(([x,y])=>key(x,y))));
+    if(!D.frames.length)throw new Error('Нет кадров');
+    $('player').hidden=false;$('chron').hidden=false;
+    $('seek').max=D.frames.length-1;
+    $('views').innerHTML=`<button data-v="-1" class="on">Весь мир</button>`+D.bands.map((b,i)=>`<button data-v="${i}" style="border-left:6px solid ${COLORS[i]}">Глазами ${esc(b.name)}</button>`).join('');
+    render();
+  });
+}).catch(()=>{$('clock').textContent='Не удалось загрузить сезон'});
+$('play').addEventListener('click',()=>{if(!D)return;playing=!playing;$('play').textContent=playing?'❚❚ Пауза':'▶ Пуск';if(playing){if(fi>=D.frames.length-1)fi=0;requestAnimationFrame(loop)}});
+$('seek').addEventListener('input',e=>{fi=+e.target.value;render()});
+$('views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!D)return;view=+b.dataset.v;if(view>=0)sel=view;
+  for(const x of $('views').children)x.classList.toggle('on',x===b);render()});
+$('bands').addEventListener('click',e=>{const r=e.target.closest('.band');if(!r||!D)return;sel=+r.dataset.i;render()});
+$('bands').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest('.band');if(r&&D){sel=+r.dataset.i;render()}}});
+new ResizeObserver(draw).observe($('board'));
+}
+</script>
+</body>
+</html>

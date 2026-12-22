@@ -137,7 +137,7 @@ final class GamesApiTest extends ApiTestCase
         self::assertGreaterThan(0, (int) $this->header('Retry-After'));
     }
 
-    #[TestDox('Описание API — OpenAPI 3.1 на /api/doc.json, Swagger UI на /api/doc')]
+    #[TestDox('Описание API — OpenAPI 3.1 на /api/doc.json, Swagger UI на /api/doc; страница сезона отдаётся')]
     public function testDocAndPage(): void
     {
         $doc = $this->call('GET', '/api/doc.json');
@@ -146,6 +146,9 @@ final class GamesApiTest extends ApiTestCase
 
         $this->client->request('GET', '/api/doc');
         self::assertResponseIsSuccessful();
+        $this->client->request('GET', '/seasons/7');
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('/api/v1/games/${ID}/replay', (string) $this->client->getResponse()->getContent());
     }
 
     /**
