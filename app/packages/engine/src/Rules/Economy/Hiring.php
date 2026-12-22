@@ -59,6 +59,6 @@ final readonly class Hiring
         } else {
             $village->recordHire();
         }
-        $this->events->record(new Hired($tick, $band->id(), $person->name(), $band->pos(), $cost));
+        $this->events->record(new Hired($tick, $band->id(), $person->name(), $band->pos(), $cost, $person->trait()));
     }
 }

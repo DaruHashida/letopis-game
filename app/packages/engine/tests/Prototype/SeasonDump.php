@@ -13,6 +13,7 @@ use Poka\Engine\Engine\Game;
 use Poka\Engine\Engine\SeasonBuilder;
 use Poka\Engine\Event\GameEvent;
 use Poka\Engine\Event\Type\BattleFought;
+use Poka\Engine\Event\Type\Hired;
 use Poka\Engine\Geometry\Cell;
 use Poka\Engine\Geometry\Side;
 use Poka\Engine\Order\Action;
@@ -152,9 +153,12 @@ final class SeasonDump
         if ($event instanceof BattleFought) {
             $payload['fallen'] = new \ArrayObject($event->fallen);
         }
+        // Этих ключей в прототипе нет: они нужны летописи.
         if (\in_array($event->type()->value, ['wiped', 'out'], true)) {
-            // Этого ключа в прототипе нет: он нужен летописи.
             unset($payload['names']);
+        }
+        if ($event instanceof Hired) {
+            unset($payload['trait']);
         }
 
         return PythonJson::encode([$event->tick(), $event->type()->value, $payload]);

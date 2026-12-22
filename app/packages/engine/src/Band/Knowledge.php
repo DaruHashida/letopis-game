@@ -47,6 +47,12 @@ final class Knowledge
         return $this->learnedAt[$cell->key()] ?? null;
     }
 
+    /** @return array<int, int> ключ клетки → тик, когда её узнали; в том порядке, в каком узнавали */
+    public function learned(): array
+    {
+        return $this->learnedAt;
+    }
+
     public function visited(Cell $cell): bool
     {
         return isset($this->signs[$cell->key()]);
