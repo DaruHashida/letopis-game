@@ -1,0 +1,28 @@
+framework:
+    messenger:
+        # Письмо, что не прошло после всех повторов, ложится в очередь failed: messenger:failed:show.
+        failure_transport: failed
+        transports:
+            async:
+                dsn: '%env(RABBITMQ_URL)%'
+                options:
+                    exchange: { name: poka }
+                    queues: { poka: ~ }
+                retry_strategy:
+                    max_retries: 3
+                    delay: 1000
+                    multiplier: 3
+            failed:
+                dsn: '%env(RABBITMQ_URL)%'
+                options:
+                    exchange: { name: poka_failed }
+                    queues: { poka_failed: ~ }
+        routing:
+            App\Season\AdvanceGame: async
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                async: 'in-memory://'
+                failed: 'in-memory://'
