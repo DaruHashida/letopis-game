@@ -6,7 +6,10 @@ namespace Poka\Engine\Tests\Prototype;
 
 use Poka\Engine\Band\Band;
 use Poka\Engine\Band\Person;
+use Poka\Engine\Bot\BotStyle;
+use Poka\Engine\Bot\BotStyles;
 use Poka\Engine\Engine\Balance;
+use Poka\Engine\Engine\Game;
 use Poka\Engine\Engine\SeasonBuilder;
 use Poka\Engine\Event\GameEvent;
 use Poka\Engine\Event\Type\BattleFought;
@@ -18,24 +21,58 @@ use Poka\Engine\Order\Nrav;
 use Poka\Engine\Order\Order;
 use Poka\Engine\Order\OrderStep;
 use Poka\Engine\Order\StepTarget;
+use Poka\Engine\Order\TargetKind;
+use Poka\Engine\Random\SeededRandom;
 
 /**
  * Сезон по наказам ботов прототипа — то же, что dump_season.py. Наказы — файл СИД.jsonl в папке $NAKAZY,
- * без неё — в nakazy/ рядом: там сиды из season.sha256.
+ * без неё — в nakazy/ рядом: там сиды из season.sha256. withBots() — сезон, где наказы отдают боты движка (dump_boty.py).
  */
 final class SeasonDump
 {
     public static function ofSeed(int $seed): string
     {
         $game = SeasonBuilder::build(new Balance(), $seed);
-        $out = [];
+        $events = [];
         foreach (self::orders($seed) as $tick => $orders) {
-            array_push($out, ...array_map(self::event(...), $game->advanceTo($tick)));
+            array_push($events, ...$game->advanceTo($tick));
             foreach ($orders as $bandId => $order) {
                 $game->submitOrder($bandId, $order);
             }
         }
-        array_push($out, ...array_map(self::event(...), $game->advanceTo($game->balance()->seasonTicks())));
+        array_push($events, ...$game->advanceTo($game->balance()->seasonTicks()));
+
+        return self::report($game, $events);
+    }
+
+    public static function withBots(int $seed): string
+    {
+        /** @var \ArrayObject<int, array{int, Order}> $given */
+        $given = new \ArrayObject();
+        $bots = array_map(
+            static fn (BotStyle $style): BotStyle => new OrderRecorder($style, $given),
+            SeededRandom::fromSeed($seed)->shuffle(BotStyles::all()),
+        );
+        $game = SeasonBuilder::build(new Balance(), $seed, $bots);
+        $lines = [];
+        $events = [];
+        // Наказы отдают в 21:00 — в первом тике каждых суток.
+        for ($tick = 0; $tick < $game->balance()->seasonTicks(); $tick += $game->balance()->ticksPerDay) {
+            array_push($events, ...$game->advanceTo($tick + 1));
+            foreach ($given as [$bandId, $order]) {
+                $lines[] = self::orderLine($tick, $bandId, $order);
+            }
+            $given->exchangeArray([]);
+        }
+        array_push($events, ...$game->advanceTo($game->balance()->seasonTicks()));
+
+        return implode('', array_map(static fn (string $line): string => $line."\n", $lines)).self::report($game, $events);
+    }
+
+    /** @param list<GameEvent> $events */
+    private static function report(Game $game, array $events): string
+    {
+        $out = array_map(self::event(...), $events);
         $capital = $game->world()->capital();
         $out[] = \sprintf('столица %s стены %d', $capital->holderId() ?? 'None', $capital->walls());
         foreach ($game->bands() as $band) {
@@ -64,6 +101,24 @@ final class SeasonDump
         }
 
         return $orders;
+    }
+
+    /** Наказ строкой JSON, как его пишет dump_season.py. */
+    private static function orderLine(int $tick, int $bandId, Order $order): string
+    {
+        $steps = array_map(static fn (OrderStep $step): array => [
+            'куда' => match ($step->target->kind) {
+                TargetKind::Place => ['место', [$step->target->cell?->x, $step->target->cell?->y]],
+                TargetKind::Capital => ['столица'],
+                TargetKind::Road => ['дорога'],
+                TargetKind::Side => ['сторона', $step->target->side?->word()],
+            },
+            'что' => $step->action->value,
+            'до' => $step->deadline->value,
+            'сколько' => $step->count,
+        ], $order->steps);
+
+        return json_encode(['тик' => $tick, 'дружина' => $bandId, 'нрав' => $order->nrav->value, 'шаги' => $steps], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE);
     }
 
     /** @param list<mixed> $where */

@@ -21,12 +21,13 @@ run() { # что, расширение, последний сид, команд�
 # Наказы ботов для сезона пишет прототип, читает PHP.
 export NAKAZY=$out/nakazy
 
-for kind in world bands paths walk season; do
+for kind in world bands paths walk season boty; do
     last=$to
-    # Ходьба — десять суток игры на сид, прототипу это четыре секунды; сезон — четырнадцать суток с ботами.
+    # Ходьба — десять суток игры на сид, прототипу это четыре секунды; сезон — четырнадцать суток с ботами:
+    # season играет записанные наказы ботов прототипа, boty — наказы, что отдают боты движка.
     case $kind in
         walk) many=40 ;;
-        season) many=200 ;;
+        season | boty) many=200 ;;
         *) many=0 ;;
     esac
     if [ "$many" -gt 0 ]; then
