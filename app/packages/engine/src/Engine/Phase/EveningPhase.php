@@ -47,7 +47,7 @@ final readonly class EveningPhase implements TickPhase
                 continue;
             }
             // Не отдали нового наказа — вчерашний начинается заново.
-            $order = $game->takeOrder($band->id()) ?? $band->plan()?->order;
+            $order = $game->botOrder($band) ?? $game->takeOrder($band->id()) ?? $band->plan()?->order;
             if (null !== $order) {
                 $band->follow(new PlanCursor($order, $ctx->tick));
             }

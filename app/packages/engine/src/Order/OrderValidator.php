@@ -44,8 +44,8 @@ final readonly class OrderValidator
         };
     }
 
-    /** @return list<Action> */
-    private static function atTerrain(?Terrain $terrain): array
+    /** @return list<Action> что можно приказать в клетке этой местности */
+    public static function atTerrain(?Terrain $terrain): array
     {
         return match ($terrain) {
             Terrain::Village => [Action::Sell, Action::SellAndHire, Action::Ask],
