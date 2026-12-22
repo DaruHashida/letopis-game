@@ -22,6 +22,14 @@ framework:
                     max_retries: 5
                     delay: 2000
                     multiplier: 2
+            # Прогоны сезонов из API: без повторов — упавший прогон помечается failed, а не гоняется заново.
+            simulations:
+                dsn: '%env(RABBITMQ_URL)%'
+                options:
+                    exchange: { name: poka_simulations }
+                    queues: { poka_simulations: ~ }
+                retry_strategy:
+                    max_retries: 0
             failed:
                 dsn: '%env(RABBITMQ_URL)%'
                 options:
@@ -30,6 +38,7 @@ framework:
         routing:
             App\Season\AdvanceGame: async
             App\Outbox\SendTelegram: telegram
+            App\Simulation\RunSimulation: simulations
 
 when@test:
     framework:
@@ -37,4 +46,5 @@ when@test:
             transports:
                 async: 'in-memory://'
                 telegram: 'in-memory://'
+                simulations: 'in-memory://'
                 failed: 'in-memory://'

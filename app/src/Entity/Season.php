@@ -51,6 +51,11 @@ class Season
         return $this->seed;
     }
 
+    public function secondsPerTick(): int
+    {
+        return $this->secondsPerTick;
+    }
+
     public function channelId(): ?int
     {
         return $this->channelId;

@@ -25,6 +25,13 @@ services:
     restart: unless-stopped
     healthcheck: { disable: true }
 
+  # Прогоны сезонов из API: долгие, поэтому в своей очереди — тики сезонов их не ждут.
+  simulator:
+    <<: *php
+    command: [php, bin/console, messenger:consume, simulations, --time-limit=3600]
+    restart: unless-stopped
+    healthcheck: { disable: true }
+
   nginx:
     image: nginx:1.27-alpine
     ports:

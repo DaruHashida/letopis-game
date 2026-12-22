@@ -8,8 +8,10 @@
         "doctrine/doctrine-bundle": "^2.19",
         "doctrine/doctrine-migrations-bundle": "^3.7",
         "doctrine/orm": "^3.8",
+        "nelmio/api-doc-bundle": "^5.14",
         "poka/engine": "^0.1",
         "symfony/amqp-messenger": "7.4.*",
+        "symfony/asset": "^7.4",
         "symfony/console": "7.4.*",
         "symfony/dotenv": "7.4.*",
         "symfony/framework-bundle": "7.4.*",
@@ -20,6 +22,8 @@
         "symfony/rate-limiter": "7.4.*",
         "symfony/runtime": "7.4.*",
         "symfony/scheduler": "7.4.*",
+        "symfony/twig-bundle": "^7.4",
+        "symfony/validator": "^7.4",
         "symfony/yaml": "7.4.*"
     },
     "require-dev": {

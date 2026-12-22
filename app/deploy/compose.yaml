@@ -26,6 +26,14 @@ services:
     healthcheck: { disable: true }
     profiles: [worker]
 
+  # Прогоны сезонов из API: долгие, поэтому в своей очереди — тики сезонов их не ждут.
+  simulator:
+    <<: *php
+    image: ${WORKER_IMAGE:-poka-app:none}
+    command: [php, bin/console, messenger:consume, simulations, --time-limit=3600]
+    healthcheck: { disable: true }
+    profiles: [worker]
+
   nginx:
     image: nginx:1.27-alpine
     restart: unless-stopped

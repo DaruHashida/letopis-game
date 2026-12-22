@@ -42,6 +42,6 @@ if [[ -n $active ]]; then
 fi
 
 # Воркер доделывает текущее письмо и уходит, новый подхватывает очередь с того же места.
-WORKER_IMAGE=$image compose --profile worker up -d --no-deps worker
+WORKER_IMAGE=$image compose --profile worker up -d --no-deps worker simulator
 compose exec -T "php-$next" php bin/console bot:webhook
 echo "Выкачено: $image ($next)."
