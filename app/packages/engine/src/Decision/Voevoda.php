@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Poka\Engine\Decision;
 
 use Poka\Engine\Band\Band;
-use Poka\Engine\Decision\Intent\Intent;
 use Poka\Engine\Decision\Rule\DecisionRule;
 use Poka\Engine\Engine\TickContext;
 
@@ -19,12 +18,15 @@ final readonly class Voevoda
     {
     }
 
-    public function decide(Band $band, TickContext $ctx): Intent
+    /** Решение и правило, что его дало, записывает в контекст тика. */
+    public function decide(Band $band, TickContext $ctx): void
     {
         foreach ($this->rules as $rule) {
             $intent = $rule->decide($band, $ctx);
             if (null !== $intent) {
-                return $intent;
+                $ctx->decide($band->id(), $intent, $rule->motive());
+
+                return;
             }
         }
 

@@ -11,12 +11,14 @@ use Poka\Engine\Geometry\Cell;
 
 final readonly class Hired implements GameEvent
 {
+    /** @param string $trait примета нанятого: летопись говорит, кто он */
     public function __construct(
         private int $tick,
         public int $bandId,
         public string $name,
         public Cell $cell,
         public float $cost,
+        public string $trait,
     ) {
     }
 
@@ -37,6 +39,7 @@ final readonly class Hired implements GameEvent
             'name' => $this->name,
             'cell' => self::cell($this->cell),
             'cost' => Round::whole($this->cost),
+            'trait' => $this->trait,
         ];
     }
 

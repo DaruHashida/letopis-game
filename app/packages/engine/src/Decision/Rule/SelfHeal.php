@@ -6,6 +6,7 @@ namespace Poka\Engine\Decision\Rule;
 
 use Poka\Engine\Band\Band;
 use Poka\Engine\Decision\Intent\Intent;
+use Poka\Engine\Decision\Motive;
 use Poka\Engine\Decision\Routines;
 use Poka\Engine\Engine\Balance;
 use Poka\Engine\Engine\TickContext;
@@ -26,5 +27,10 @@ final readonly class SelfHeal implements DecisionRule
         }
 
         return $this->routines->heal($band);
+    }
+
+    public function motive(): Motive
+    {
+        return Motive::SelfHeal;
     }
 }

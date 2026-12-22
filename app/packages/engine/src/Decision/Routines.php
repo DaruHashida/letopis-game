@@ -56,7 +56,7 @@ final readonly class Routines
     {
         $path = $this->explorer->path($band, $side);
 
-        return null === $path ? null : new MoveIntent($path, Activity::Exploring);
+        return null === $path ? null : new MoveIntent($path, Activity::Exploring, side: $side);
     }
 
     /** Цели нет на карте дружины — идут через неизвестное. */

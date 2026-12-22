@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Season;
 
+use App\Chronicle\ReleaseText;
 use App\Entity\GameEventRecord;
 use App\Entity\GameState;
 use App\Entity\Season;
@@ -12,6 +13,7 @@ use App\Season\AdvanceGame;
 use App\Season\AdvanceGameHandler;
 use App\Season\GameService;
 use App\Season\SeasonSetup;
+use App\Tests\Chronicle\ChronicleDump;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\OptimisticLockException;
 use PHPUnit\Framework\Attributes\Group;
@@ -75,6 +77,34 @@ final class GameServiceTest extends KernelTestCase
         self::assertSame((new SnapshotSerializer())->toJson($straight), (new SnapshotSerializer())->toJson($restored));
     }
 
+    #[TestDox('Летопись, что писалась рывками по базе, та же, что без остановок: выпуск, потом донесения по порядку дружин')]
+    public function testChronicleFromDatabaseMatchesStraightRun(): void
+    {
+        $id = $this->games->create(self::SEED, self::SECONDS_PER_TICK, $this->start)->id();
+        foreach ([66, 70, 139, 400] as $tick) {
+            $this->games->advance($id, $this->at($tick * self::SECONDS_PER_TICK));
+            $this->em->clear();
+        }
+
+        $expected = [];
+        foreach (ChronicleDump::releases(self::SEED) as $tick => $release) {
+            if ($tick > 400) {
+                break;
+            }
+            $expected[] = [$tick, null, 'выпуск', ReleaseText::edition($release['edition'])];
+            $kind = GameService::reportKind($tick);
+            foreach ($release['reports'] as $band => $report) {
+                $expected[] = [$tick, $band, $kind, ReleaseText::report($report)];
+            }
+        }
+        $stored = $this->em->getConnection()->fetchAllNumeric(
+            'SELECT r.tick, b.number, r.kind, r.text FROM report r LEFT JOIN band b ON b.id = r.band_id WHERE r.game_id = ? ORDER BY r.id',
+            [$id],
+        );
+
+        self::assertSame($expected, $stored);
+    }
+
     #[TestDox('Последний тик сезона заканчивает его')]
     public function testFinishes(): void
     {
@@ -103,7 +133,7 @@ final class GameServiceTest extends KernelTestCase
         $state = $this->em->find(GameState::class, $id);
         $this->em->getConnection()->executeStatement('UPDATE game_state SET version = version + 1 WHERE game_id = ?', [$id]);
 
-        $state?->replace(1, '{}');
+        $state?->replace(1, '{}', SeasonSetup::chronicle(self::SEED));
         $this->expectException(OptimisticLockException::class);
         $this->em->flush();
     }

@@ -12,6 +12,7 @@ use Poka\Engine\Decision\Intent\AttackMode;
 use Poka\Engine\Decision\Intent\DemandIntent;
 use Poka\Engine\Decision\Intent\MoveIntent;
 use Poka\Engine\Decision\Intent\TollKind;
+use Poka\Engine\Decision\Motive;
 use Poka\Engine\Engine\Balance;
 use Poka\Engine\Engine\TickContext;
 use Poka\Engine\Event\EventLog;
@@ -107,8 +108,8 @@ final class ConflictTest extends TestCase
             Arena::band(2, new Cell(0, 1), 3.0),
         ];
         $ctx = $this->context($bands, hidden: [2], arrived: [1]);
-        $ctx->decide(0, new AttackIntent(1, AttackMode::Plain));
-        $ctx->decide(2, new AttackIntent(1, AttackMode::Plain));
+        $ctx->decide(0, new AttackIntent(1, AttackMode::Plain), Motive::Order);
+        $ctx->decide(2, new AttackIntent(1, AttackMode::Plain), Motive::Order);
         $this->encounters(new ScriptedRandom(0.0, ...array_fill(0, 7, 0.0)))->resolve($ctx);
 
         $battles = $this->battles();
@@ -122,7 +123,7 @@ final class ConflictTest extends TestCase
         $bands = [Arena::band(0, new Cell(1, 1), 3.0), Arena::band(1, new Cell(1, 2), 2.0)];
         Scenario::nrav($bands[1], Nrav::Firm);
         $ctx = $this->context($bands, arrived: [1]);
-        $ctx->decide(0, new DemandIntent(1, TollKind::Duty));
+        $ctx->decide(0, new DemandIntent(1, TollKind::Duty), Motive::Order);
         $this->encounters(new ScriptedRandom(...array_fill(0, 6, 0.0)))->resolve($ctx);
 
         self::assertSame([EventType::TollRefused, EventType::BattleFought], $this->types());
@@ -137,7 +138,7 @@ final class ConflictTest extends TestCase
         $bands[1]->changeFurs(10);
         $bands[1]->changeSilver(20);
         $ctx = $this->context($bands, arrived: [1]);
-        $ctx->decide(0, new DemandIntent(1, TollKind::Duty));
+        $ctx->decide(0, new DemandIntent(1, TollKind::Duty), Motive::Order);
         $this->encounters(new ScriptedRandom(0.85))->resolve($ctx);
 
         self::assertEquals([new TollPaid(1, 1, 0, TollKind::Duty, 2.0, 5.0)], $this->events->drain());
@@ -152,7 +153,7 @@ final class ConflictTest extends TestCase
         $bands = [Arena::band(0, new Cell(1, 1), 3.0), Scenario::numberedBand(1, new Cell(1, 2), 70, 70, 60)];
         Scenario::nrav($bands[1], Nrav::Quiet);
         $ctx = $this->context($bands, arrived: [1]);
-        $ctx->decide(0, new DemandIntent(1, TollKind::Duty));
+        $ctx->decide(0, new DemandIntent(1, TollKind::Duty), Motive::Order);
         $this->encounters(new ScriptedRandom(0.84))->resolve($ctx);
 
         self::assertSame([EventType::Escaped], $this->types());
@@ -165,8 +166,8 @@ final class ConflictTest extends TestCase
         $bands = [Arena::band(0, new Cell(1, 1), 3.0), Arena::band(1, new Cell(1, 1), 3.0)];
         Scenario::nrav($bands[1], Nrav::Firm);
         $ctx = $this->context($bands);
-        $ctx->decide(0, new AttackIntent(1, AttackMode::Plain));
-        $ctx->decide(1, new MoveIntent([new Cell(1, 0)], \Poka\Engine\Band\Activity::Fleeing, true));
+        $ctx->decide(0, new AttackIntent(1, AttackMode::Plain), Motive::Order);
+        $ctx->decide(1, new MoveIntent([new Cell(1, 0)], \Poka\Engine\Band\Activity::Fleeing, true), Motive::Order);
         $this->encounters(new ScriptedRandom(0.69))->resolve($ctx);
 
         self::assertSame([EventType::Escaped], $this->types());
@@ -180,7 +181,7 @@ final class ConflictTest extends TestCase
         $bands[1]->changeFurs(10);
         $bands[1]->changeSilver(60);
         $ctx = $this->context($bands);
-        $ctx->decide(0, new DemandIntent(1, TollKind::Mzda));
+        $ctx->decide(0, new DemandIntent(1, TollKind::Mzda), Motive::Order);
         $this->encounters(new ScriptedRandom())->resolve($ctx);
 
         self::assertEquals([new TollPaid(1, 1, 0, TollKind::Mzda, 4.0, 12.0)], $this->events->drain());

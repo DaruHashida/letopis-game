@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Chronicle\ChronicleState;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * Снимок мира и дружин. Версия растёт с каждой записью: если снимок успел записать кто-то другой,
+ * Снимок мира и дружин и состояние летописи. Версия растёт с каждой записью: если снимок успел записать кто-то другой,
  * Doctrine откажет (оптимистичная блокировка), и тик не пройдёт дважды.
  */
 #[ORM\Entity]
@@ -28,7 +29,15 @@ class GameState
         // Текст, а не jsonb: jsonb переставляет ключи, а порядок ключей в снимке — часть состояния.
         #[ORM\Column(type: 'text')]
         private string $state,
+        /** @var array{random: string, used: array<string, list<string>>, rumorsUsed: array<string, int>, editions: int, wanderLast: array<int, int>, omenLast: array<int, int>, smokeSeen: array<string, int>, capitalNews: ?string, outs: int} что летопись уже сказала и её случай */
+        #[ORM\Column(type: 'json')]
+        private array $chronicle,
     ) {
+    }
+
+    public function chronicle(): ChronicleState
+    {
+        return ChronicleState::fromArray($this->chronicle);
     }
 
     public function state(): string
@@ -41,9 +50,10 @@ class GameState
         return $this->version;
     }
 
-    public function replace(int $tick, string $state): void
+    public function replace(int $tick, string $state, ChronicleState $chronicle): void
     {
         $this->tick = $tick;
         $this->state = $state;
+        $this->chronicle = $chronicle->toArray();
     }
 }
