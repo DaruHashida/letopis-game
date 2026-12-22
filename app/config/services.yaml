@@ -7,6 +7,9 @@ services:
         resource: '../src/'
         exclude: ['../src/Kernel.php', '../src/Entity/']
 
+    # Отправитель — клиент Bot API, обёрнутый лимитами, повторами и журналом (декораторы — в src/Telegram).
+    App\Telegram\BotApi: '@App\Telegram\BotApiClient'
+
     App\Health\HealthCheck:
         arguments:
             $services:

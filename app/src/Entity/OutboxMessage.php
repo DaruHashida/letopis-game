@@ -35,4 +35,46 @@ class OutboxMessage
         private \DateTimeImmutable $sendAfter,
     ) {
     }
+
+    public function id(): ?int
+    {
+        return $this->id;
+    }
+
+    public function isNew(): bool
+    {
+        return 'new' === $this->status;
+    }
+
+    public function chatId(): int
+    {
+        return $this->chatId;
+    }
+
+    public function text(): string
+    {
+        return $this->text;
+    }
+
+    /** @return array<mixed>|null */
+    public function keyboard(): ?array
+    {
+        return $this->keyboard;
+    }
+
+    public function attempt(): void
+    {
+        ++$this->attempts;
+    }
+
+    public function sent(): void
+    {
+        $this->status = 'sent';
+    }
+
+    /** Telegram отказал насовсем: бота заблокировали, чата нет. */
+    public function failed(): void
+    {
+        $this->status = 'failed';
+    }
 }

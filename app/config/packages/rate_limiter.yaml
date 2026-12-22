@@ -1,0 +1,32 @@
+framework:
+    rate_limiter:
+        # Лимиты Telegram (НФТ-07): общий, на чат и на канал. Счёт — в Redis, общий для всех воркеров.
+        telegram_global:
+            policy: token_bucket
+            limit: 30
+            rate: { interval: '1 second', amount: 30 }
+            cache_pool: cache.limits
+        telegram_chat:
+            policy: token_bucket
+            limit: 1
+            rate: { interval: '1 second' }
+            cache_pool: cache.limits
+        telegram_channel:
+            policy: sliding_window
+            limit: 20
+            interval: '1 minute'
+            cache_pool: cache.limits
+
+    cache:
+        pools:
+            cache.limits:
+                adapter: cache.adapter.redis
+                provider: '%env(REDIS_URL)%'
+
+when@test:
+    framework:
+        cache:
+            pools:
+                cache.limits:
+                    adapter: cache.adapter.array
+                    provider: ~
