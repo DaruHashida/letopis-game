@@ -14,6 +14,7 @@ use Poka\Engine\Event\EventType;
 use Poka\Engine\Event\GameEvent;
 use Poka\Engine\Geometry\Cell;
 use Poka\Engine\Order\Gait;
+use Poka\Engine\Rules\Capital\Discovery;
 use Poka\Engine\Rules\Economy\Market;
 use Poka\Engine\Rules\Hazard\Dangers;
 use Poka\Engine\Rules\Knowledge\Reveal;
@@ -141,6 +142,7 @@ final class ArrivalsTest extends TestCase
             $world,
             new Reveal($balance, $world, new Market($balance)),
             new Dangers($balance, $world, $random, $wipe, $this->events),
+            new Discovery($balance, $world->capital(), $this->events),
             $this->events,
         );
     }

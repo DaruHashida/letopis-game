@@ -7,6 +7,9 @@ namespace Poka\Engine\Tests\Support;
 use Poka\Engine\Band\Band;
 use Poka\Engine\Band\Person;
 use Poka\Engine\Geometry\Cell;
+use Poka\Engine\Order\Nrav;
+use Poka\Engine\Order\Order;
+use Poka\Engine\Order\PlanCursor;
 use Poka\Engine\World\Capital;
 use Poka\Engine\World\DangerKind;
 use Poka\Engine\World\ForestStock;
@@ -44,14 +47,19 @@ final class Scenario
      * @param list<string>                  $rows
      * @param list<array{Cell, DangerKind}> $dangers
      * @param list<Route>                   $routes
+     * @param float                         $furs    мехов в каждой клетке леса
      */
-    public static function world(array $rows, array $dangers = [], array $routes = []): World
+    public static function world(array $rows, array $dangers = [], array $routes = [], float $furs = 30.0): World
     {
         $terrain = self::terrain(...$rows);
         $capital = new Cell(200, 200);
         $villages = [];
+        $forest = [];
         foreach ($terrain as $y => $row) {
             foreach ($row as $x => $kind) {
+                if (Terrain::Forest === $kind) {
+                    $forest[] = new Cell($x, $y);
+                }
                 if (Terrain::Capital === $kind) {
                     $capital = new Cell($x, $y);
                 } elseif (Terrain::Village === $kind) {
@@ -64,10 +72,16 @@ final class Scenario
             $byCell[$cell->key()] = $kind;
         }
 
-        return new World($terrain, [], new Capital($capital), $villages, new RoadNetwork($routes, $capital), $byCell, ForestStock::full([], 0));
+        return new World($terrain, [], new Capital($capital), $villages, new RoadNetwork($routes, $capital), $byCell, ForestStock::full($forest, $furs));
     }
 
     /** Дружина, где у каждого своё здоровье; людей зовут А, Б, В… */
+    /** Дружина с пустым наказом и этим нравом. */
+    public static function nrav(Band $band, Nrav $nrav): void
+    {
+        $band->follow(new PlanCursor(new Order($nrav, []), 0));
+    }
+
     public static function band(Cell $at, float ...$healths): Band
     {
         return self::numberedBand(0, $at, ...$healths);

@@ -7,6 +7,8 @@ namespace Poka\Engine\Band;
 use Poka\Engine\Engine\Balance;
 use Poka\Engine\Geometry\Cell;
 use Poka\Engine\Order\Gait;
+use Poka\Engine\Order\Nrav;
+use Poka\Engine\Order\PlanCursor;
 
 /**
  * Дружина: люди, добыча, место и путь. Что с ней случается, решают правила, а не она сама.
@@ -20,7 +22,16 @@ final class Band
     private Cell $pos;
     private ?Cell $prev = null;
     private ?Transit $transit = null;
-    private Gait $gait = Gait::Normal;
+    private Nrav $nrav = Nrav::Quiet;
+    private ?PlanCursor $plan = null;
+    private Activity $activity = Activity::Standing;
+    private ?int $wallWork = null;
+    private ?Cell $siegeCell = null;
+    private int $siegeSince = 0;
+    private float $mytToday = 0.0;
+
+    /** @var array<string, string> о чём уже писали событие: вид → ключ */
+    private array $noted = [];
     private bool $hidden = false;
     private ?int $stuckUntil = null;
     private int $wipes = 0;
@@ -147,6 +158,12 @@ final class Band
         $this->furs = self::notNegative($this->furs + $delta, 'Мехов');
     }
 
+    /** Кладёт меха в мешки; что не влезло — пропадает. */
+    public function stowFurs(float $furs, float $capacity): void
+    {
+        $this->furs = min($capacity, $this->furs + $furs);
+    }
+
     public function silver(): float
     {
         return $this->silver;
@@ -191,19 +208,109 @@ final class Band
         $this->transit = null;
     }
 
+    /** Ход задаёт нрав из наказа; до первого наказа — обычный. */
     public function gait(): Gait
     {
-        return $this->gait;
-    }
-
-    public function changeGait(Gait $gait): void
-    {
-        $this->gait = $gait;
+        return null === $this->plan ? Gait::Normal : $this->nrav->gait();
     }
 
     public function isStealthy(): bool
     {
-        return Gait::Stealth === $this->gait;
+        return Gait::Stealth === $this->gait();
+    }
+
+    public function nrav(): Nrav
+    {
+        return $this->nrav;
+    }
+
+    /** Новый наказ в силе: нрав задаёт и ход. Начатую стену он не прерывает. */
+    public function follow(PlanCursor $plan): void
+    {
+        $this->plan = $plan;
+        $this->nrav = $plan->order->nrav;
+    }
+
+    public function plan(): ?PlanCursor
+    {
+        return $this->plan;
+    }
+
+    public function activity(): Activity
+    {
+        return $this->activity;
+    }
+
+    public function busyWith(Activity $activity): void
+    {
+        $this->activity = $activity;
+    }
+
+    /** Сколько тиков осталось до готового венца; null — стену не строят. */
+    public function wallWork(): ?int
+    {
+        return $this->wallWork;
+    }
+
+    public function setWallWork(?int $ticks): void
+    {
+        $this->wallWork = $ticks;
+    }
+
+    /** Простояла в осаде на этой клетке с такого-то тика. */
+    public function siegeSince(): ?int
+    {
+        return null !== $this->siegeCell && $this->siegeCell->equals($this->pos) ? $this->siegeSince : null;
+    }
+
+    /** @return bool true — встала под стены только что */
+    public function standUnderWalls(int $tick): bool
+    {
+        if (null !== $this->siegeSince()) {
+            return false;
+        }
+        $this->siegeCell = $this->pos;
+        $this->siegeSince = $tick;
+
+        return true;
+    }
+
+    public function leaveWalls(): void
+    {
+        $this->siegeCell = null;
+    }
+
+    public function mytToday(): float
+    {
+        return $this->mytToday;
+    }
+
+    public function collectMyt(float $silver): void
+    {
+        $this->mytToday += $silver;
+    }
+
+    public function closeMytDay(): void
+    {
+        $this->mytToday = 0.0;
+    }
+
+    /** Чтобы одно и то же событие не писать дважды: true — если ключ новый. */
+    public function noteOnce(string $what, string $key): bool
+    {
+        if (($this->noted[$what] ?? null) === $key) {
+            return false;
+        }
+        $this->noted[$what] = $key;
+
+        return true;
+    }
+
+    /** Подходит вплотную или выскакивает из засады: это не вход в клетку, ни обзора, ни беды. */
+    public function stepTo(Cell $cell): void
+    {
+        $this->prev = $this->pos;
+        $this->pos = $cell;
     }
 
     /** Сидит в засаде. */
@@ -276,7 +383,7 @@ final class Band
     }
 
     /** Теряет всё, что было с собой. Знание карты остаётся: воевода тот же. */
-    public function perish(bool $forever): void
+    public function perish(bool $forever, Activity $activity): void
     {
         ++$this->wipes;
         $this->glory->halve();
@@ -285,6 +392,8 @@ final class Band
         $this->silver = 0.0;
         $this->transit = null;
         $this->hidden = false;
+        $this->wallWork = null;
+        $this->activity = $forever ? Activity::Out : $activity;
         $this->out = $forever;
         $this->awaitsRespawn = !$forever;
     }
@@ -298,6 +407,7 @@ final class Band
         $this->unpaidDays = 0;
         $this->grace = true;
         $this->awaitsRespawn = false;
+        $this->activity = Activity::Standing;
     }
 
     private function totalHealth(): float

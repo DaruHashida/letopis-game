@@ -7,6 +7,7 @@ namespace Poka\Engine\Tests\Rules;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Poka\Engine\Band\Band;
+use Poka\Engine\Band\GlorySource;
 use Poka\Engine\Band\Newcomers;
 use Poka\Engine\Band\Person;
 use Poka\Engine\Band\Transit;
@@ -151,8 +152,8 @@ final class LifeTest extends TestCase
     {
         $band = self::band(30, 10);
         $band->changeFurs(12);
-        $band->glory()->add(300);
-        $band->glory()->add(1);
+        $band->glory()->earn(GlorySource::Victories, 300);
+        $band->glory()->earn(GlorySource::Discovery, 1);
         $band->hide();
         $band->setOut(Transit::step(new Cell(1, 2), Terrain::Field, Gait::Normal));
         $band->knowledge()->markDanger(new Cell(5, 5));

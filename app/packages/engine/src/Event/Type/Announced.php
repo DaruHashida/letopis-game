@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Poka\Engine\Event\Type;
+
+use Poka\Engine\Event\EventType;
+use Poka\Engine\Event\GameEvent;
+
+final readonly class Announced implements GameEvent
+{
+    public function __construct(
+        private int $tick,
+        /** кто нашёл */
+        public int $bandId,
+    ) {
+    }
+
+    public function tick(): int
+    {
+        return $this->tick;
+    }
+
+    public function type(): EventType
+    {
+        return EventType::Announced;
+    }
+
+    public function payload(): array
+    {
+        return [
+            'band' => $this->bandId,
+        ];
+    }
+}

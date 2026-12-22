@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Poka\Engine\Rules\Life;
 
+use Poka\Engine\Band\Activity;
 use Poka\Engine\Band\Band;
 use Poka\Engine\Band\Person;
 use Poka\Engine\Engine\Balance;
@@ -32,7 +33,7 @@ final readonly class Wipe
             $this->capital->release();
         }
         $forever = $band->wipes() + 1 >= $this->balance->wipesToOut;
-        $band->perish($forever);
+        $band->perish($forever, Activity::wiped($why));
         $this->events->record($forever ? new Out($tick, $band->id(), $by, $why, $names) : new Wiped($tick, $band->id(), $by, $why, $names));
     }
 }

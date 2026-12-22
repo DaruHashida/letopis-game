@@ -721,8 +721,10 @@ class Chronicle:
                     s += ' По приметам, рядом есть и другое худое место.'
                 add(t, 8 if d['names'] else 6, s)
             if typ == 'beast' and d['band'] == b.id:
-                add(t, 7 if d['names'] else 4, f'на охоте погиб {d["names"][0]}: зверь оказался сильнее.' if d['names']
-                    else 'на охоте зверь помял одного из наших. Отлежится.')
+                took = f' Взяли его: {furs_w(round(d["n"]))}.' if round(d['n']) else ''
+                add(t, 7 if d['names'] else 5, f'на промысле вышел крупный зверь, погиб {d["names"][0]}.{took}' if d['names']
+                    else f'на промысле вышел крупный зверь и помял одного из наших. Отлежится.{took}' if d['hurt']
+                    else f'на промысле вышел крупный зверь, обошлось без ран.{took}')
 
         # --- слухи о столице, перехват дани
         for t, typ, d in ev:
@@ -841,8 +843,7 @@ class Chronicle:
         hunts = [(t, d) for t, typ, d in ev if typ == 'hunt' and d['band'] == b.id]
         if hunts and sum(d['n'] for _, d in hunts) >= 3:
             n = sum(d['n'] for _, d in hunts)
-            what = 'ходили на крупного зверя' if any(d['big'] for _, d in hunts) else 'промышляли'
-            add(hunts[-1][0], 3, f'{what} {self.place(hunts[-1][1]["cell"], b.id, t1)}, добыли {furs_w(n)}.')
+            add(hunts[-1][0], 3, f'промышляли {self.place(hunts[-1][1]["cell"], b.id, t1)}, добыли {furs_w(n)}.')
             if any(d['empty'] for _, d in hunts):
                 add(hunts[-1][0], 3, 'тот лес выбили, зверя там больше нет.')
         for t, typ, d in ev:

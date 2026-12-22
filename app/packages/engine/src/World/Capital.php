@@ -15,6 +15,14 @@ final class Capital
     private ?int $foundAt = null;
     private ?int $announceAt = null;
     private ?int $holderId = null;
+    private int $walls = 0;
+    private int $siegeTicks = 0;
+    private bool $besieged = false;
+    private bool $blockade = false;
+    private int $hiredToday = 0;
+
+    /** @var list<int> id дружин, что стоят постами на дорогах у города */
+    private array $roadPosts = [];
 
     public function __construct(private readonly Cell $cell)
     {
@@ -36,6 +44,88 @@ final class Capital
         $this->foundAt = $tick;
         $this->announceAt = $announceAt;
         $this->holderId = $bandId;
+    }
+
+    public function seize(int $bandId): void
+    {
+        $this->holderId = $bandId;
+    }
+
+    /** Летопись объявила находку. */
+    public function announced(): void
+    {
+        $this->announceAt = null;
+    }
+
+    public function walls(): int
+    {
+        return $this->walls;
+    }
+
+    public function raiseWalls(int $max): void
+    {
+        $this->walls = min($max, $this->walls + 1);
+    }
+
+    public function lowerWalls(): void
+    {
+        $this->walls = max(0, $this->walls - 1);
+    }
+
+    public function isBesieged(): bool
+    {
+        return $this->besieged;
+    }
+
+    public function isBlockaded(): bool
+    {
+        return $this->blockade;
+    }
+
+    /** Голод в городе — от осады или от блокады, один раз. */
+    public function isStarving(): bool
+    {
+        return $this->besieged || $this->blockade;
+    }
+
+    /** @param list<int> $roadPosts */
+    public function setSiege(bool $besieged, bool $blockade, array $roadPosts): void
+    {
+        $this->besieged = $besieged;
+        $this->blockade = $blockade;
+        $this->roadPosts = $roadPosts;
+    }
+
+    /** @return list<int> */
+    public function roadPosts(): array
+    {
+        return $this->roadPosts;
+    }
+
+    /** @return int сколько тиков осада стоит без перерыва */
+    public function continueSiege(): int
+    {
+        return ++$this->siegeTicks;
+    }
+
+    public function liftSiege(): void
+    {
+        $this->siegeTicks = 0;
+    }
+
+    public function hiredToday(): int
+    {
+        return $this->hiredToday;
+    }
+
+    public function recordHire(): void
+    {
+        ++$this->hiredToday;
+    }
+
+    public function closeDay(): void
+    {
+        $this->hiredToday = 0;
     }
 
     public function release(): void

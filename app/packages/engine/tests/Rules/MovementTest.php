@@ -14,6 +14,7 @@ use Poka\Engine\Engine\Balance;
 use Poka\Engine\Geometry\Cell;
 use Poka\Engine\Geometry\Side;
 use Poka\Engine\Order\Gait;
+use Poka\Engine\Order\Nrav;
 use Poka\Engine\Rules\Movement\Explorer;
 use Poka\Engine\Rules\Movement\MoveTime;
 use Poka\Engine\Rules\Movement\Pathfinder;
@@ -214,7 +215,8 @@ final class MovementTest extends TestCase
     private static function bandAt(Cell $cell, Gait $gait): Band
     {
         $band = Scenario::band($cell, 100);
-        $band->changeGait($gait);
+        // Скрытно ходит только «тихо».
+        Scenario::nrav($band, Gait::Stealth === $gait ? Nrav::Quiet : Nrav::Firm);
         $band->knowledge()->learnTerrain($cell, Terrain::Field, 0);
         $band->knowledge()->visit($cell, new CellSigns(false, false, false));
         foreach ($cell->neighbours8(11) as $neighbour) {

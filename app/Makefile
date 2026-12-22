@@ -3,8 +3,9 @@ export GID := $(shell id -g)
 
 PHP = docker compose run --rm --no-deps php
 SEEDS ?= 0 1999
+SEED ?= 46
 
-.PHONY: up down install test stan cs cs-fix infection check poll sverka
+.PHONY: up down install test stan cs cs-fix infection check poll sverka simulate
 
 up: install
 	docker compose up -d --build --wait
@@ -37,4 +38,7 @@ poll:
 
 # PHP-движок и Python-прототип на одних сидах: make sverka SEEDS="0 1999"
 sverka:
-	PHP="$(PHP) php" packages/engine/tests/Prototype/sverka.sh $(SEEDS)
+	PHP="docker compose run --rm --no-deps -e NAKAZY php php" packages/engine/tests/Prototype/sverka.sh $(SEEDS)
+
+simulate:
+	$(PHP) bin/console game:simulate --seed=$(SEED)

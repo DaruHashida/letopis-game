@@ -7,11 +7,12 @@ namespace Poka\Engine\Tests\Prototype;
 use Poka\Engine\Band\Band;
 use Poka\Engine\Geometry\Cell;
 use Poka\Engine\Geometry\Side;
-use Poka\Engine\Order\Gait;
+use Poka\Engine\Order\Nrav;
 use Poka\Engine\Random\SeededRandom;
 use Poka\Engine\Rules\Movement\Explorer;
 use Poka\Engine\Rules\Movement\Pathfinder;
 use Poka\Engine\Rules\Movement\RiskMap;
+use Poka\Engine\Tests\Support\Scenario;
 
 /**
  * Знание после блужданий, риск, пути и разведка — в том же виде, что у dump_paths.py.
@@ -46,8 +47,8 @@ final class PathsDump
                 $key = self::randomCell($random);
                 $lines[] = \sprintf('риск %s %.6f', SeasonStart::cell($key), $riskMap->risk($key));
             }
-            foreach (['смело' => Gait::Normal, 'осторожно' => Gait::Stealth] as $how => $gait) {
-                $band->changeGait($gait);
+            foreach (['смело' => Nrav::Firm, 'осторожно' => Nrav::Quiet] as $how => $nrav) {
+                Scenario::nrav($band, $nrav);
                 foreach (Side::cases() as $side) {
                     $path = $explorer->path($band, $side);
                     $lines[] = 'разведка '.$how.' '.(null === $path
@@ -56,7 +57,7 @@ final class PathsDump
                 }
             }
             // Дальше по списку дым этой дружины должен быть виден, как в прототипе.
-            $band->changeGait(Gait::Normal);
+            Scenario::nrav($band, Nrav::Firm);
         }
         $lines[] = 'random '.$random->int(0, 0xFFFFFFFE);
 

@@ -8,4 +8,5 @@ enum WipeReason: string
 {
     case Beaten = 'разбита';
     case FellApart = 'распалась';
+    case DiedOut = 'вымерла';
 }
