@@ -46,6 +46,11 @@ class Season
         return $this->seed;
     }
 
+    public function channelId(): ?int
+    {
+        return $this->channelId;
+    }
+
     public function status(): SeasonStatus
     {
         return $this->status;
@@ -58,6 +63,9 @@ class Season
 
     public function start(\DateTimeImmutable $at): void
     {
+        if (SeasonStatus::Recruiting !== $this->status) {
+            throw new \LogicException("Сезон {$this->id()} уже начат.");
+        }
         $this->status = SeasonStatus::Running;
         $this->startedAt = $at;
     }

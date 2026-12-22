@@ -124,6 +124,17 @@ final class GameTest extends TestCase
         self::assertSame(['Федор', 'Петр', 'Всеволод', 'Ждан'], array_map(static fn (Band $band): string => $band->prince(), \array_slice($game->bands(), 0, 4)));
     }
 
+    #[TestDox('Игрок взял имя бота — бот берёт первое имя из списка, которого нет ни у кого')]
+    public function testBotYieldsPlayerName(): void
+    {
+        $game = SeasonBuilder::build(new Balance(), 46, princes: [3 => 'Федор', 5 => 'Борис']);
+
+        self::assertSame(
+            ['Ждан', 'Петр', 'Андрей', 'Федор', 'Ратмир', 'Борис', 'Глеб', 'Яромир'],
+            array_map(static fn (Band $band): string => $band->prince(), $game->bands()),
+        );
+    }
+
     #[TestDox('Неверный наказ отвергают сразу, прежний ждущий остаётся')]
     public function testInvalidOrderIsRejected(): void
     {

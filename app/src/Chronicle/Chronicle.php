@@ -186,9 +186,7 @@ final class Chronicle
 
     public function genitive(int $bandId): string
     {
-        $prince = $this->game->band($bandId)->prince();
-
-        return PhraseBook::GENITIVE[$prince] ?? throw new \LogicException("Нет родительного падежа для князя {$prince}.");
+        return PhraseBook::genitive($this->game->band($bandId)->prince());
     }
 
     /** «люди Ратмира» */

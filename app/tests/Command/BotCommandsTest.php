@@ -7,7 +7,7 @@ namespace App\Tests\Command;
 use App\Command\BotPollCommand;
 use App\Command\BotWebhookCommand;
 use App\Telegram\BotApiException;
-use App\Telegram\StartCommandHandler;
+use App\Telegram\FallbackHandler;
 use App\Telegram\UpdateRouter;
 use App\Tests\Telegram\RecordingBotApi;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,7 +21,7 @@ final class BotCommandsTest extends TestCase
 {
     private const SECRET = 'test-secret-long-enough';
 
-    #[TestDox('bot:poll --once отвечает на /start и подтверждает разобранное')]
+    #[TestDox('bot:poll --once отвечает на сообщение и подтверждает разобранное')]
     public function testPollOnce(): void
     {
         $api = new RecordingBotApi([
@@ -75,7 +75,7 @@ final class BotCommandsTest extends TestCase
 
     private static function poll(RecordingBotApi $api): CommandTester
     {
-        $router = new UpdateRouter([new StartCommandHandler($api)], new NullLogger());
+        $router = new UpdateRouter([new FallbackHandler($api)], new NullLogger());
 
         return new CommandTester(new BotPollCommand($api, $router));
     }

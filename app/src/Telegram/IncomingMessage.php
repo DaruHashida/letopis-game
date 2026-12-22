@@ -11,6 +11,7 @@ final readonly class IncomingMessage
         public string $text,
         public bool $isPrivate = true,
         public string $senderName = '',
+        public ?int $userId = null,
     ) {
     }
 
@@ -33,8 +34,15 @@ final readonly class IncomingMessage
         }
         $sender = $message['from'] ?? null;
         $name = \is_array($sender) ? ($sender['first_name'] ?? '') : '';
+        $userId = \is_array($sender) ? ($sender['id'] ?? null) : null;
 
-        return new self($chatId, $text, 'private' === ($chat['type'] ?? null), \is_string($name) ? $name : '');
+        return new self($chatId, $text, 'private' === ($chat['type'] ?? null), \is_string($name) ? $name : '', \is_int($userId) ? $userId : null);
+    }
+
+    /** Что написано после команды: «/join Всеволод» → «Всеволод». */
+    public function argument(): string
+    {
+        return trim((string) preg_replace('~^/\w+(?:@\w+)?~u', '', $this->text));
     }
 
     /** Команда без косой черты и имени бота: «/start@poka_bot 1» → «start». */

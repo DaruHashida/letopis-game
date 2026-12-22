@@ -15,7 +15,6 @@ use App\Entity\Report;
 use App\Entity\Season;
 use App\Entity\SeasonStatus;
 use Doctrine\ORM\EntityManagerInterface;
-use Poka\Engine\Engine\Balance;
 use Poka\Engine\Engine\Game;
 use Poka\Engine\Event\GameEvent;
 use Poka\Engine\Snapshot\SnapshotSerializer;
@@ -36,22 +35,50 @@ final readonly class GameService
     ) {
     }
 
+    /** Новый сезон в наборе (ФТ-03): люди записываются, пока его не запустят. */
+    public function open(int $seed, int $secondsPerTick, ?int $channelId = null): Season
+    {
+        $season = new Season($seed, $secondsPerTick, $channelId);
+        $this->em->persist($season);
+        $this->em->flush();
+
+        return $season;
+    }
+
     /** Новый сезон из одних ботов; идёт с этого часа. */
     public function create(int $seed, int $secondsPerTick, \DateTimeImmutable $now): Season
     {
-        $bots = SeasonSetup::bots($seed);
-        $game = SeasonSetup::build(new Balance(), $seed, $bots);
-        $season = new Season($seed, $secondsPerTick);
-        $season->start($now);
-        $this->em->wrapInTransaction(function () use ($season, $game, $bots): void {
-            $this->em->persist($season);
-            foreach ($game->bands() as $band) {
-                $this->em->persist(new Band($season, $band->id(), $band->prince(), $bots[$band->id()]->name()));
-            }
-            $this->em->persist(new GameState($season, $game->clock()->tick(), (new SnapshotSerializer())->toJson($game), SeasonSetup::chronicle($season->seed())->toArray()));
-        });
+        $season = $this->open($seed, $secondsPerTick);
+        $this->start($season->id(), $now);
 
         return $season;
+    }
+
+    /**
+     * Запустить сезон из набора: места людей — по жребию, пустые занимают боты, мир строится по сиду.
+     * Сезон идёт с этого часа.
+     */
+    public function start(int $seasonId, \DateTimeImmutable $now): Season
+    {
+        return $this->em->wrapInTransaction(function () use ($seasonId, $now): Season {
+            $season = $this->em->find(Season::class, $seasonId) ?? throw new \InvalidArgumentException("Нет сезона {$seasonId}.");
+            $people = $this->em->getRepository(Band::class)->findBy(['season' => $season], ['id' => 'ASC']);
+            $seats = SeasonSetup::seats($season->seed(), \count($people));
+            $princes = [];
+            foreach ($people as $i => $band) {
+                $band->seat($seats[$i]);
+                $princes[$seats[$i]] = $band->princeName();
+            }
+            $bots = array_diff_key(SeasonSetup::bots($season->seed()), $princes);
+            $game = SeasonSetup::build(SeasonSetup::balance(\count($people)), $season->seed(), $bots, $princes);
+            foreach ($bots as $number => $style) {
+                $this->em->persist(new Band($season, $number, $game->band($number)->prince(), $style->name()));
+            }
+            $season->start($now);
+            $this->em->persist(new GameState($season, $game->clock()->tick(), (new SnapshotSerializer())->toJson($game), SeasonSetup::chronicle($season->seed())->toArray()));
+
+            return $season;
+        });
     }
 
     /** @return int сколько тиков прошло */
