@@ -106,6 +106,21 @@ final class OrderDialogTest extends KernelTestCase
         self::assertSame('вечер', $order->steps()[0]['till']);
     }
 
+    #[TestDox('Наказ строкой: разобран — целиком с «Отправить»; непонятен — что не так и кнопки')]
+    public function testTextOrder(): void
+    {
+        $this->at(self::EVENING);
+
+        $this->dialog->text($this->player, 'Тридевятое: продать');
+        self::assertStringStartsWith('Шаг 1 «тридевятое: продать»: не знаем такого места', $this->lastText());
+        $this->find('Новый план');
+
+        $this->dialog->text($this->player, 'столица: взять; твёрдо');
+        self::assertStringStartsWith("Наказ целиком:\n1. Взять столицу\nНрав: твёрдо.", $this->lastText());
+        $this->press($this->find('Отправить'));
+        self::assertSame('свой', $this->em->getRepository(BandOrder::class)->findOneBy([])?->source());
+    }
+
     #[TestDox('Кнопка из старого сообщения: «черновик уже закрыт» и свежий черновик новым сообщением')]
     public function testStaleButton(): void
     {

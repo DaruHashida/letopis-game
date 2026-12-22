@@ -14,11 +14,13 @@ use App\Entity\Player;
 use App\Entity\Season;
 use App\Entity\SeasonStatus;
 use App\Order\OrderCodec;
+use App\Order\TextOrder;
 use App\Telegram\BotApi;
 use Doctrine\ORM\EntityManagerInterface;
 use Poka\Engine\Band\Band as EngineBand;
 use Poka\Engine\Engine\Game;
 use Poka\Engine\Order\InvalidOrder;
+use Poka\Engine\Order\Nrav;
 use Poka\Engine\Order\Order;
 use Poka\Engine\Order\OrderValidator;
 use Poka\Engine\Snapshot\SnapshotSerializer;
@@ -76,6 +78,36 @@ final readonly class OrderDialog
             return;
         }
         $c = $this->context($band);
+        $c->draft->touch($this->clock->now());
+        $this->em->flush();
+        $this->send($c);
+    }
+
+    /**
+     * Наказ строкой (ТЗ 6.5): разобран — показать целиком с кнопкой «Отправить»; нет — сказать, что непонятно, и дать кнопки.
+     */
+    public function text(Player $player, string $text): void
+    {
+        $band = $this->band($player);
+        if (null === $band) {
+            $this->botApi->sendMessage($player->chatId(), 'Твоей дружины в идущем сезоне нет. Записаться в набор: /join Имя князя.');
+
+            return;
+        }
+        $c = $this->context($band);
+        $order = (new TextOrder($c->view, $c->game->world()))->parse($text, Nrav::from($c->draft->nrav()));
+        if (\is_string($order)) {
+            $c->draft->moveTo(MenuStage::NAME);
+            $c->draft->touch($this->clock->now());
+            $this->em->flush();
+            $screen = $this->stage(MenuStage::NAME)->screen($c);
+            $this->botApi->sendMessage($player->chatId(), $order."\n\nМожно поправить строку или собрать наказ кнопками.\n\n".$screen->text, $screen->keyboard($c->draft->revision()));
+
+            return;
+        }
+        $c->setSteps($order->steps);
+        $c->draft->setNrav($order->nrav->value);
+        $c->draft->moveTo(ReviewStage::NAME);
         $c->draft->touch($this->clock->now());
         $this->em->flush();
         $this->send($c);
