@@ -35,8 +35,10 @@ jobs:
           php-version: '8.3'
           extensions: pdo_pgsql, amqp, redis
           coverage: pcov
-          # Без этого pcov считает только src/ и не видит движок.
-          ini-values: pcov.directory=${{ github.workspace }}/app
+          # pcov.directory — без него pcov считает только src/ и не видит движок.
+          # memory_limit — setup-php снимает предел, и мутант с бесконечным циклом съедал память раннера:
+          # шаг infection убивало на двадцатой минуте. С пределом такой мутант падает сам и считается убитым.
+          ini-values: pcov.directory=${{ github.workspace }}/app, memory_limit=1G
       - run: composer install --no-interaction --no-progress
       - run: composer validate --strict
       - run: vendor/bin/php-cs-fixer fix --dry-run --diff
