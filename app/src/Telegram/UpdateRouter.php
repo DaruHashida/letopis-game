@@ -13,6 +13,7 @@ final readonly class UpdateRouter
     public function __construct(
         #[AutowireIterator(UpdateHandler::class)]
         private iterable $handlers,
+        private CallbackHandler $callbacks,
         private LoggerInterface $logger,
     ) {
     }
@@ -21,11 +22,17 @@ final readonly class UpdateRouter
     public function route(array $update): void
     {
         $message = IncomingMessage::fromUpdate($update);
-        if (null === $message) {
-            return;
-        }
+        $callback = CallbackQuery::fromUpdate($update);
 
         try {
+            if (null !== $callback) {
+                $this->callbacks->handle($callback);
+
+                return;
+            }
+            if (null === $message) {
+                return;
+            }
             foreach ($this->handlers as $handler) {
                 if ($handler->handle($message)) {
                     return;

@@ -35,4 +35,30 @@ class BandOrder
         private \DateTimeImmutable $submittedAt,
     ) {
     }
+
+    public function band(): Band
+    {
+        return $this->band;
+    }
+
+    public function day(): int
+    {
+        return $this->day;
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function steps(): array
+    {
+        return $this->steps;
+    }
+
+    public function nrav(): string
+    {
+        return $this->nrav;
+    }
+
+    public function source(): string
+    {
+        return $this->source;
+    }
 }

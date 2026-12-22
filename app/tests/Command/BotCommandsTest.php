@@ -6,14 +6,19 @@ namespace App\Tests\Command;
 
 use App\Command\BotPollCommand;
 use App\Command\BotWebhookCommand;
+use App\Order\Dialog\OrderDialog;
+use App\Recruitment\Recruitment;
 use App\Telegram\BotApiException;
+use App\Telegram\CallbackHandler;
 use App\Telegram\FallbackHandler;
 use App\Telegram\UpdateRouter;
 use App\Tests\Telegram\RecordingBotApi;
+use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -75,7 +80,10 @@ final class BotCommandsTest extends TestCase
 
     private static function poll(RecordingBotApi $api): CommandTester
     {
-        $router = new UpdateRouter([new FallbackHandler($api)], new NullLogger());
+        // Кнопок в этих обновлениях нет: обработчику нажатий база не понадобится.
+        $em = self::createStub(EntityManagerInterface::class);
+        $callbacks = new CallbackHandler($api, new Recruitment($em), new OrderDialog($em, $api, new MockClock()));
+        $router = new UpdateRouter([new FallbackHandler($api)], $callbacks, new NullLogger());
 
         return new CommandTester(new BotPollCommand($api, $router));
     }

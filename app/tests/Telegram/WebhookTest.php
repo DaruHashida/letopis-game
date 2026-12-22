@@ -49,6 +49,25 @@ final class WebhookTest extends WebTestCase
         self::assertStringStartsWith('Князь Всеволод записан', $api->sent()[1][1] ?? '');
     }
 
+    #[TestDox('Кнопка «Записаться в сезон» под приветствием: бот спрашивает имя князя')]
+    public function testJoinButton(): void
+    {
+        [$client, $api] = self::bot();
+        $game = self::getContainer()->get(GameService::class);
+        self::assertInstanceOf(GameService::class, $game);
+        $game->open(46, 6);
+
+        self::post($client, self::update('/start'));
+        $button = $api->lastKeyboard()?->rows[0][0] ?? ['', ''];
+        self::post($client, json_encode(['update_id' => 2, 'callback_query' => [
+            'id' => 'cb1', 'from' => ['id' => 42], 'message' => ['message_id' => 1, 'chat' => ['id' => 42]], 'data' => $button[1],
+        ]], \JSON_THROW_ON_ERROR));
+
+        self::assertSame('Записаться в сезон', $button[0]);
+        self::assertSame([['cb1', '']], $api->answered());
+        self::assertStringStartsWith('Как зовут твоего князя?', $api->sent()[1][1] ?? '');
+    }
+
     public function testUnknownTextGetsHint(): void
     {
         [$client, $api] = self::bot();

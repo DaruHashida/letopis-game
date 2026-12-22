@@ -29,10 +29,12 @@ final readonly class StartCommandHandler implements UpdateHandler
             $this->recruitment->player($message->userId, $message->chatId, $message->senderName);
         }
         $greeting = '' === $message->senderName ? 'Здравствуй, князь!' : \sprintf('Здравствуй, князь %s!', $message->senderName);
-        $recruiting = null === $this->recruitment->open()
-            ? 'Набор в сезон ещё не открыт: дружины только собираются.'
-            : "Идёт набор в сезон. Назови своего князя и запишись:\n/join Всеволод";
-        $this->botApi->sendMessage($message->chatId, $greeting."\n\n".self::TEXT."\n\n".$recruiting);
+        $open = null !== $this->recruitment->open();
+        $this->botApi->sendMessage(
+            $message->chatId,
+            $greeting."\n\n".self::TEXT."\n\n".($open ? "Идёт набор в сезон. Назови своего князя и запишись:\n/join Всеволод" : 'Набор в сезон ещё не открыт: дружины только собираются.'),
+            $open ? new Keyboard([[['Записаться в сезон', CallbackHandler::JOIN]]]) : null,
+        );
 
         return true;
     }
